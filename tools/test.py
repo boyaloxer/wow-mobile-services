@@ -1,64 +1,7 @@
 # Copyright (C) 2026 boyaloxer
 # SPDX-License-Identifier: GPL-2.0-only
-"""Checks of Services, in the phone's simulated WoW. python3 tools/test.py [folder]: with a folder, screenshots go there.
-It needs the phone's repository (wow-mobile) beside this one, or its place in WOWMOBILE."""
-import os, sys
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-PHONE = os.environ.get("WOWMOBILE") or os.path.join(ROOT, "..", "wow-mobile")
-sys.path.insert(0, os.path.join(PHONE, "tools", "sim"))
-import sim
-from sim import Sim
-sim.PLACES["WoWMobile_Services"] = ROOT
-OUT = sys.argv[1] if len(sys.argv) > 1 else None; done = 0
-def check(s, what, code="true"):
-    global done
-    assert s.lua.eval(code), f"FAILED: {what}   ({code})\nride: {s.lua.eval('S.ride and S.ride.stage')} {s.lua.eval('S.ride and S.ride.text')}\nout: {s.lua.eval('X.dump()')}\n" + "\n".join(s.errors())
-    assert not s.errors(), f"FAILED: {what}: Lua errors\n" + "\n".join(s.errors())
-    done += 1; print("ok  ", what)
-WORLD = """WoWMobileDB={phone={welcomed=true,logins=9}}
-X={party={},near={},loaded={},joined={},shut={},left=0,invites={},class='MAGE',map=1413,others=0,wall=1000000,lead=true,tab={}}
-time=function(t) if t then return os.time(t) end return X.wall+math.floor(SIM.t) end
-C_AddOns={IsAddOnLoaded=function(n) return X.loaded[n] or false end}
-C_Map={GetBestMapForUnit=function() return X.map end,GetMapInfo=function(id) return ({[1413]={mapType=3,name='The Barrens'},[1446]={mapType=3,name='Tanaris'}})[id] end,GetPlayerMapPosition=function() return {GetXY=function() return .6234,.3711 end} end}
-local pn=function(u) return tonumber(u:match('^party(%d)$') or 0) end
-function UnitExists(u) return X.party[pn(u)]~=nil end
-local own=UnitName function UnitName(u) if u=='target' then u='party1' end local n=u and (u=='NPC' and X.trader or X.party[pn(u)]) if n then return n:match('^(%S+) ?(.*)$') end if u and u~='player' then return nil end return own(u) end
-function UnitClass() return X.class,X.class end function UnitIsDeadOrGhost() return false end function IsInInstance() return X.inst or false,'none' end
-function UnitIsGroupLeader() return X.lead end function UnitIsVisible(u) return X.near[X.party[pn(u)]] or false end function GetGuildInfo() end
-C_PartyInfo={InviteUnit=function(n) X.invites[#X.invites+1]=n end}
-function JoinTemporaryChannel(n) X.tab[#X.tab+1]=n if not X.shut[n] then X.joined[n]=5 end end
-function LeaveChannelByName(n) X.joined[n]=nil X.left=X.left+1 end
-function GetChannelName(n) return X.joined[n] or 0 end
-function GetChannelList() local o={} for i=1,X.others*3 do o[i]=i end return unpack(o) end
-function GetTargetTradeMoney() return X.got or 0 end function GetPlayerTradeMoney() return X.gave or 0 end
-ERR_TRADE_COMPLETE='Trade complete.' ERR_CHAT_PLAYER_NOT_FOUND_S="No player named '%s' is currently playing."
-X.filters={} function ChatFrame_AddMessageEventFilter(e,f) X.filters[e]=f end
-function out(kind,chan) local o={} for _,m in ipairs(SIM.sent) do if m[1]=='WUBER' and (not kind or m[2]:match('^(%u+)~')==kind) and (not chan or m[3]==chan) then o[#o+1]=m end end return o end
-function last(kind) local o=out(kind) return o[#o] end
-function X.dump() local o={} for _,m in ipairs(out()) do o[#o+1]=table.concat({m[2],m[3],tostring(m[4])},' | ') end return table.concat(o,'\\n') end
-function hear(text,from,ch) SIM.fire('CHAT_MSG_ADDON','WUBER',text,ch or 'WHISPER',from) end
--- an offer as Wuber 2.9 sends it, with all it adds at the end
-function offer(from,place,price,state,ch,side,seats,waiting) hear('D~1~'..place..'~1446~512~289~'..price..'~Best Rides~'..(state or 'open')..'~1~'..(seats or 4)..'~'..(side or 'A')..'~2.9.33~g~'..(waiting or 0)..'~1~CAMWOW EU4 Realm 7~1~~~1~~85~120~~~~4711~1~~B~3~~B6939',from,ch or 'CHANNEL') end
-function group(...) X.party={...} SIM.group=#X.party>0 SIM.fire('GROUP_ROSTER_UPDATE') end
-function say(stage,more) hear('S~1~'..S.ride.id..'~'..stage..(more or ''),'Bea Dark-CAMWOWEU4Realm7') end
-"""
-AD = ("WoWMobile", "WoWMobile_Services")
-class T(Sim):
-    def load(self, addon): # the app's own table is what the checks look into
-        if addon != "WoWMobile_Services": return super().load(addon)
-        run = self.lua.eval("function(src, name, addon, ns) assert(loadstring(src, name))(addon, ns) end"); S = self.lua.globals().S = self.lua.table()
-        for f in [l.strip() for l in open(f"{ROOT}/{addon}.toc")]:
-            if f.endswith(".lua"): run(open(f"{ROOT}/{f}", encoding="utf8").read(), f"@{addon}/{f}", addon, S)
-        self.lua.execute(f"SIM.fire('ADDON_LOADED', '{addon}')")
-sim.Sim = T # what a /reload makes, too
-def new(more="", open_="main"):
-    s = T(saved=WORLD + more, addons=AD); s.extra = WORLD + more; s.do("SIM.fire('PLAYER_ENTERING_WORLD',true,false) SIM.go(20) A=P.apps.services")
-    if open_: s.do(f"P.Phone.OpenApp('services') SIM.go(4) if '{open_}'~='main' then A:Open('{open_}') SIM.go(1) end")
-    return s
-def shot(s, n):
-    cut = list(s.lua.eval("(function() local o={} for _,f in ipairs(SIM.all) do if f:IsVisible() then for _,r in ipairs(f.regions) do if r.kind=='FontString' and r.shown then r.cut=nil r:Lines() if r.cut then o[#o+1]=r.text end end end end end return o end)()").values())
-    assert not cut, f"FAILED: cut off on {n}: {cut}"
-    if OUT: s.shot(n, OUT)
+"""Checks of the channel and the summons. python3 tools/test.py [folder]: with a folder, screenshots go there."""
+from kit import *
 
 # names and money
 s = new(open_=None); check(s, "a player's name in all the ways the game writes it", "S.Name('Ana Bell')=='Ana Bell' and S.Name('Ana-Bell')=='Ana Bell' and S.Name('Ana Bell-CAMWOWEU4Realm7')=='Ana Bell' and S.Name('Ana-Bell-Realm7')=='Ana Bell' and S.Name('Jean-Luc Picard-Realm7')=='Jean-Luc Picard' and S.Name('Dan-Realm7')=='Dan'")
@@ -105,13 +48,13 @@ s = new(open_=None); s.do("A.db.known={['Bea Dark']={at=time()-100,side='A'},['O
 
 # the log
 s = new(); s.do(RIDE + "local f=C_ChatInfo.SendAddonMessage C_ChatInfo.SendAddonMessage=function(...) f(...) return 9 end S.AskRide(S.offers['bea dark']) hear('N~1~'..S.ride.id..'~busy','Bea Dark') SIM.go(1) all=table.concat(A.db.log,'\\n')")
-check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.2',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
+check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.3',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
 s.do("SIM.press('Close') SIM.go(.3) SIM.press('Log') SIM.go(1)"); check(s, "and has a page", "A:CurrentScreen()=='log'"); shot(s, "11-log")
 s.do("for i=1,400 do S.Log('line',i) end"); check(s, "it doesn't grow without end", "#A.db.log==300")
 
 # summoning others
 W = "X.class='WARLOCK' "; ON = "S.SetDriving(true) SIM.go(6) "; ASK = "hear('R~1~abcdef~The Barrens~10000~0~12~2.9.33','Ana Bell-CAMWOWEU4Realm7') "
-s = new(open_="main"); check(s, "only warlocks can offer", "A.tabs==nil and not S.driving"); s.do("S.SetDriving(true)" + ASK + "SIM.go(2)"); check(s, "nobody else answers requests", "not S.driving and #out('N')==0 and #S.jobs==0")
+s = new(open_="main"); check(s, "only warlocks can offer", "#A.tabs==2 and not S.driving"); s.do("S.SetDriving(true)" + ASK + "SIM.go(2)"); check(s, "nobody else answers requests", "not S.driving and #out('N')==0 and #S.jobs==0")
 s = new(W, "drive"); shot(s, "8-off"); s.do(ON); check(s, "an offer, field by field as Wuber reads it", "last('D')[2]=='D~1~The Barrens~1413~623~371~10000~~open~1~4~A~~~0~0~Proudmoore~1' and last('D')[3]=='CHANNEL' and #out('D')==1")
 s.do("SIM.go(60)"); check(s, "not repeated for nothing", "#out('D')==1"); s.do("SIM.go(70)"); check(s, "but before others forget it", "#out('D')==2"); s.do("X.map=1446 SIM.go(8)"); check(s, "somewhere else: said at once", "#out('D')==3 and last('D')[2]:find('^D~1~Tanaris')")
 s.do("SIM.go(30) for i=1,5 do hear('Q~1~~~~~~~2.9.33~a1b2','Rider '..i,'CHANNEL') end SIM.go(10)"); check(s, "many questions on the channel, one answer", "#out('D')==4"); s.do("hear('Q~1~1','Ana Bell') hear('Q~1~1','Ana Bell') SIM.go(2)"); check(s, "a whispered one is whispered back, once", "#out('D','WHISPER')==1 and last('D')[4]=='Ana Bell'")
@@ -128,4 +71,4 @@ s = new(W, "drive"); s.do(ON + ASK + "S.AcceptJob(S.jobs[1]) SIM.go(62)"); check
 s = new(W, "drive"); s.do(ON + "X.lead=false group('Friend') SIM.go(6)"); check(s, "in somebody else's group the offer pauses", "last('D')[2]:find('~paused~') and SIM.find(\"Paused: only a group's leader can invite.\")")
 s = new(W, "drive"); s.do(ON + ASK + "S.AcceptJob(S.jobs[1]) SIM.go(2)"); s2 = s.reload(); check(s2, "a /reload keeps the passengers", "S.driving and #S.jobs==1 and S.jobs[1].stage=='invited'"); s2.extra = s.extra; s3 = s2.reload(login=True); check(s3, "a new login doesn't go on offering", "not S.driving")
 s = new(W, "drive"); s.do(ON + "P.SetEnabled(A,false) SIM.go(3)"); check(s, "switched off: it says goodbye and leaves the channel", "not X.joined.WuberRideA and last('X')"); s.do("n=#out()" + " " + ASK + "SIM.go(130)"); check(s, "and nothing at all happens after", "#out()==n and #S.jobs==0")
-print(done, "checks")
+print(done[0], "checks")

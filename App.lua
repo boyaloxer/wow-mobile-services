@@ -1,22 +1,29 @@
 -- Copyright (C) 2026 boyaloxer
 -- SPDX-License-Identifier: GPL-2.0-only
--- Services: players who do something for others. Summons for now; food and water are next.
+-- Services: players who do something for others. Summons from warlocks, food and water from mages.
 --   Wire.lua: every message that is spoken with other players' Wuber. Channel.lua: the hidden channel they meet on.
---   Ride.lua: being summoned. Drive.lua: summoning others. Screens.lua: what you see. Log.lua: what happened.
+--   Ride.lua: being summoned. Drive.lua: summoning others.
+--   Food.lua: ordering food and water. Deliver.lua: bringing it. Screens.lua, FoodScreens.lua: what you see. Log.lua: what happened.
 local _, S = ...
 local AT = "Interface\\AddOns\\WoWMobile_Services\\"
-S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons. To use this app instead, turn Wuber off in the game's addon list and reload."
+S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons, food and water. To use this app instead, turn Wuber off in the game's addon list and reload."
 S.LOWEST = 5000 -- 50 silver: nobody on the network takes less, and cheaper offers are shown to nobody
 
-S.app = WoWMobile:RegisterApp({
+local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.2", author = "boyaloxer", tablet = true,
+	version = "0.3", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
 		S.StartRide(app)
 		S.StartDrive(app)
+		S.StartFood(app)
+		S.StartDeliver(app)
 		if S.standDown then return end
+		local tabs = { { screen = "main", label = "Summons", glyph = "person" }, { screen = "food", label = "Food", glyph = "bag" } }
+		if S.IsWarlock() then tabs[3] = { screen = "drive", label = "Offer", glyph = "coin" }
+		elseif S.IsMage() then tabs[3] = { screen = "deliver", label = "Offer", glyph = "coin" } end
+		app:SetTabs(tabs)
 		S.StartChannel(app)
 		app:UsePrefix(S.PREFIX, S.Heard)
 		app:RegisterEvent("GROUP_ROSTER_UPDATE", function() S.RideGroup() S.DriveGroup() S.Changed() end)
@@ -24,12 +31,13 @@ S.app = WoWMobile:RegisterApp({
 		app:RegisterEvent("TRADE_ACCEPT_UPDATE", S.TradeSeen)
 		app:RegisterEvent("TRADE_SHOW", function() S.trade = nil end)
 		app:RegisterEvent("UI_INFO_MESSAGE", function(_, text) if S.Read(text) == rawget(_G, "ERR_TRADE_COMPLETE") then S.TradeDone() end end)
-		app:Every(1, function() S.TickChannel() S.TickRide() S.TickDrive() S.Changed() end)
+		app:Every(1, function() S.TickChannel() S.TickRide() S.TickDrive() S.TickFood() S.TickDeliver() S.Changed() end)
 	end,
 	onOpen = function() S.open = true if not S.standDown then S.TickChannel() end end,
 	onClose = function() S.open, S.closed = false, GetTime() end,
-	onStop = function() if not S.standDown then S.StopDrive() S.LeaveChannel() end end,
+	onStop = function() if not S.standDown then S.StopDrive() S.StopDelivering() S.LeaveChannel() end end,
 })
+S.app = app
 
 function S.Loaded(name)
 	local f = C_AddOns and C_AddOns.IsAddOnLoaded or rawget(_G, "IsAddOnLoaded")
@@ -105,20 +113,41 @@ function S.Place()
 end
 
 -- Gold that changes hands in the game's trade window. The player trades; we only look.
+-- how many of the six places hold something, or nil when the game won't say
+local function things(f)
+	if not f then return nil end
+	local n = 0
+	for i = 1, 6 do
+		local ok, name = pcall(f, i)
+		if not ok or name ~= nil and S.Read(name) == nil then return nil end
+		if name and name ~= "" then n = n + 1 end
+	end
+	return n
+end
 function S.TradeSeen()
 	local who = S.UnitFull("NPC")
 	if not who then return end
-	S.trade = { key = S.Key(who), got = tonumber(S.Try(GetTargetTradeMoney)) or 0, gave = tonumber(S.Try(GetPlayerTradeMoney)) or 0 }
+	S.trade = { key = S.Key(who), got = tonumber(S.Try(GetTargetTradeMoney)) or 0, gave = tonumber(S.Try(GetPlayerTradeMoney)) or 0,
+		ours = things(rawget(_G, "GetTradePlayerItemInfo")), theirs = things(rawget(_G, "GetTradeTargetItemInfo")) }
 end
 function S.TradeDone()
 	local t = S.trade
 	S.trade = nil
 	if not t then return end
 	S.Log("traded with", t.key, "| got", t.got, "| gave", t.gave)
-	S.RideTrade(t) S.DriveTrade(t)
+	S.RideTrade(t) S.DriveTrade(t) S.OrderTrade(t) S.TaskTrade(t)
 end
 
+-- the one line at the top of the phone: a summon goes before an order
+function S.ShowLive()
+	local r, o = S.ride, S.order
+	if r and not r.over then app:SetLive({ left = "Summon", right = S.RideWord(r), screen = "main" })
+	elseif o and not o.over then app:SetLive({ left = "Food", right = o.stage == "waiting" and "Asking" or "On the way", screen = "food" })
+	else app:ClearLive() end
+end
 function S.Changed()
 	if S.Redraw then S.Redraw() end
 	if S.RedrawDrive then S.RedrawDrive() end
+	if S.RedrawFood then S.RedrawFood() end
+	if S.RedrawDeliver then S.RedrawDeliver() end
 end

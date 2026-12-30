@@ -4,6 +4,34 @@
 local _, S = ...
 local app, UI = S.app, WoWMobile.UI
 
+-- A card for what is on its way, with its button, and stars when it is over. press() is the button, rate(n) a star.
+-- card:Say(it, title, who, text, button): it is nil when there is nothing to show
+function S.Card(scroll, wide, press, rate)
+	local card = scroll:Add(CreateFrame("Frame", nil, scroll.body), 10)
+	card:SetSize(wide, 118)
+	UI.Box(card, 20, "surface")
+	local top = UI.Text(card, "", { size = 20, weight = "bold", width = wide - 32 })
+	top:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -16)
+	local by = UI.Text(card, "", { size = 13, color = "sub", width = wide - 32 })
+	by:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -44)
+	local what = UI.Text(card, "", { size = 14, width = wide - 32, lines = 2 })
+	what:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -68)
+	local stars = scroll:Add(CreateFrame("Frame", nil, scroll.body), 12)
+	stars:SetSize(wide, 44)
+	for i = 1, 5 do
+		stars[i] = UI.IconButton(stars, { glyph = "star", size = 40, background = "raised", onClick = function() rate(i) end })
+		stars[i]:SetPoint("CENTER", stars, "CENTER", (i - 3) * 52, 0)
+	end
+	local button = scroll:Add(UI.Button(scroll.body, { text = "Cancel", style = "soft", onClick = press }), 12)
+	function card:Say(it, title, who, text, label)
+		self:SetShown(it ~= nil) button:SetShown(it ~= nil) stars:SetShown(it ~= nil and it.over and it.stars ~= nil)
+		if not it then return end
+		top:SetText(title) by:SetText(who) what:SetText(text) button:SetText(label)
+		for i = 1, 5 do stars[i]:Lit(i <= (it.stars or 0)) end
+	end
+	return card
+end
+
 local function doing(r)
 	if r.over then return r.text end
 	local pay = r.price == 0 and "It's free." or r.paid and "It's paid." or ("You pay %s when you're there."):format(S.Money(r.price))
@@ -43,26 +71,10 @@ app:AddScreen("main", {
 		why:SetPoint("TOPLEFT", notice, "TOPLEFT", 16, -46)
 		notice:SetHeight(46 + why:GetStringHeight() + 18)
 
-		local card = scroll:Add(CreateFrame("Frame", nil, scroll.body), 10)
-		card:SetSize(wide, 118)
-		UI.Box(card, 20, "surface")
-		card.title = UI.Text(card, "", { size = 20, weight = "bold", width = wide - 32 })
-		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -16)
-		card.who = UI.Text(card, "", { size = 13, color = "sub", width = wide - 32 })
-		card.who:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -44)
-		card.text = UI.Text(card, "", { size = 14, width = wide - 32, lines = 2 })
-		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -68)
-		local stars = scroll:Add(CreateFrame("Frame", nil, scroll.body), 12)
-		stars:SetSize(wide, 44)
-		for i = 1, 5 do
-			stars[i] = UI.IconButton(stars, { glyph = "star", size = 40, background = "raised", onClick = function() S.RateRide(i) end })
-			stars[i]:SetPoint("CENTER", stars, "CENTER", (i - 3) * 52, 0)
-		end
-		local button = scroll:Add(UI.Button(scroll.body, { text = "Cancel", style = "soft", onClick = function()
+		local card = S.Card(scroll, wide, function()
 			local r = S.ride
-			if not r then return end
 			if r.over then S.ForgetRide() elseif r.stage == "arrived" then S.EndRide() else S.CancelRide() end
-		end }), 12)
+		end, S.RateRide)
 
 		local empty = scroll:Paragraph(" ")
 		local group = scroll:Add(UI.Group(scroll.body), 14)
@@ -75,14 +87,7 @@ app:AddScreen("main", {
 		function S.Redraw(opening) -- opening: the page isn't on the screen yet
 			if not opening and not body:IsVisible() then return end
 			local r = S.ride
-			card:SetShown(r ~= nil) button:SetShown(r ~= nil) stars:SetShown(r ~= nil and r.over and r.stars ~= nil)
-			if r then
-				card.title:SetText(r.place)
-				card.who:SetText(r.name .. ", " .. S.Money(r.price))
-				card.text:SetText(doing(r))
-				button:SetText(r.over and "Close" or r.stage == "arrived" and "Done" or "Cancel")
-				for i = 1, 5 do stars[i]:Lit(i <= (r.stars or 0)) end
-			end
+			card:Say(r, r and r.place, r and r.name .. ", " .. S.Money(r.price), r and doing(r), r and (r.over and "Close" or r.stage == "arrived" and "Done" or "Cancel"))
 			local list = (S.standDown or r and not r.over) and {} or S.Offers(input:GetText() ~= "" and input:GetText() or nil)
 			for i = 1, math.max(#list, #rows) do
 				local d, row = list[i], rows[i]

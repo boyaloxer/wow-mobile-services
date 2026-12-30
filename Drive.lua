@@ -225,7 +225,7 @@ function S.TickDrive()
 	if due and GetTime() >= due then due = nil S.SayOffer(true) else S.SayOffer() end
 end
 -- a new login is a new evening; a /reload goes on
-function S.FreshLogin() if S.driving then S.StopDrive() end end
+function S.FreshLogin() S.StopDrive() S.StopDelivering() end
 function S.StartDrive(app)
 	said, sig, due, prices, answered, stars = -1000, nil, nil, {}, {}, {}
 	S.jobs, S.driving = {}, false
@@ -235,6 +235,5 @@ function S.StartDrive(app)
 		S.driving = app.charDB.driving or false
 		app:SetBadge(count("new"))
 		app:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START", ritual)
-		app:SetTabs({ { screen = "main", label = "Get one", glyph = "person" }, { screen = "drive", label = "Give one", glyph = "coin" } })
 	end
 end

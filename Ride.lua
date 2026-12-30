@@ -14,10 +14,11 @@ local away = {}
 local function now() return time() end
 local function tell(title, text) app:Notify({ title = title, text = text, screen = "main" }) end
 local LIVE = { asking = "Asking", accepted = "Accepted", line = "In line", invited = "Invited", group = "In the group", summoning = "Summoning", arrived = "Pay" }
+function S.RideWord(r) return LIVE[r.stage] end
 local function save()
 	local r = S.ride
 	app.charDB.ride = r and not r.over and r or nil
-	if r and not r.over then app:SetLive({ left = "Summon", right = LIVE[r.stage], screen = "main" }) else app:ClearLive() end
+	S.ShowLive()
 	S.Changed()
 end
 local function over(text, good)
@@ -39,7 +40,7 @@ end
 ---------------------------------------------------------------------------
 function S.OnOffer(sender, key, o, channel)
 	if channel == "WHISPER" then away[key] = nil end
-	if away[key] and GetTime() - away[key] < AWAY then return end
+	if S.IsAway(key) then return end
 	local other = o.side ~= S.Side() and (o.side == "A" or o.side == "H")
 	if other or not o.price or o.price < S.LOWEST or o.place == "" then S.offers[key] = nil return S.Changed() end
 	o.key, o.name, o.addr, o.at = key, S.Name(sender), sender, GetTime()
@@ -51,12 +52,14 @@ function S.OnOffer(sender, key, o, channel)
 	S.Changed()
 end
 function S.OnOfferGone(key) S.offers[key] = nil S.Changed() end
+function S.IsAway(key) return away[key] ~= nil and GetTime() - away[key] < AWAY end
 function S.Unreached(key)
 	away[key], S.offers[key] = GetTime(), nil
 	S.Log("can't be reached:", key)
 	local r = S.ride
 	if r and not r.over and r.key == key and r.stage == "asking" then over(r.name .. " can't be reached. Try somebody else.") end
 	S.JobLost(key)
+	S.OrderUnreached(key)
 	S.Changed()
 end
 -- the cheapest open one first; those who can't right now at the end
@@ -85,6 +88,7 @@ function S.JoinedChannel()
 		for i = 1, math.min(FEW, #list) do S.Whisper(list[i], "Q", 0) end
 	end
 	S.SayOffer(true)
+	S.SayStock(true)
 end
 
 ---------------------------------------------------------------------------

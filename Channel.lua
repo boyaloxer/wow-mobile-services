@@ -43,14 +43,14 @@ end
 
 function S.TickChannel()
 	local t = GetTime()
-	if S.open or S.driving or S.ride and not S.ride.over then last = t end
+	if S.open or S.driving or S.delivering or S.ride and not S.ride.over or S.OrderOn() then last = t end
 	if not last or t - last > STAY then
 		if S.on or tried then S.Log("left the channel") S.LeaveChannel() end
 		return
 	end
 	if S.on then
 		if not indexOf(S.ChannelName(at)) then S.on, tried = false, nil -- the player left it, or a loading screen did
-		elseif S.open and not S.driving and not next(S.offers) and t - S.on > ASK_FIRST and (not asked or t - asked > ASK) then
+		elseif S.open and app:CurrentScreen() == "main" and not S.driving and not next(S.offers) and t - S.on > ASK_FIRST and (not asked or t - asked > ASK) then
 			asked = t
 			S.Say(S.Pack("Q", 0))
 		end
