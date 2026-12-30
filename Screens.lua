@@ -77,7 +77,7 @@ app:AddScreen("summons", {
 				if not row then
 					row = group:Row({ title = " ", sub = " ", value = " ", onClick = function(self)
 						local d = self.offer
-						app:Alert({ title = d.place, text = ("%s summons you for %s. They invite you to their group, and you pay when you're there."):format(d.name, S.Money(d.price)),
+						app:Alert({ title = d.place, text = ("%s summons you for %s. They invite you to their group%s."):format(d.name, d.price == 0 and "free" or S.Money(d.price), d.price == 0 and "" or ", and you pay when you're there"),
 							buttons = { { "Cancel" }, { "Ask", function() S.AskRide(d) end, primary = true } } })
 					end })
 					rows[i] = row
@@ -118,11 +118,12 @@ app:AddScreen("drive", {
 		scroll:Heading("Your price")
 		local price = scroll:Add(UI.Input(scroll.body, { hint = "1g 50s", max = 8, onEnter = function(text)
 			local copper = S.ReadMoney(text)
-			if not S.SetPrice(copper) then app:Alert({ title = "Not a price", text = "Write it like 1g 50s. The lowest is " .. S.Money(S.LOWEST) .. "." }) end
+			if not S.SetPrice(copper) then app:Alert({ title = "Not a price", text = "Write it like 1g 50s, or free." }) end
 			body.price:SetText(S.Money(S.Price()))
 			body.price:ClearFocus()
 		end }), 8)
 		body.price = price
+		local low = scroll:Paragraph("Players who use Wuber don't see offers under 50 silver. Wuber leaves them out.")
 		local head = scroll:Heading("Passengers")
 		local empty = scroll:Paragraph(" ")
 		local group = scroll:Add(UI.Group(scroll.body), 8)
@@ -147,6 +148,7 @@ app:AddScreen("drive", {
 				row:SetShown(j ~= nil)
 				if j then row:Set({ title = j.name, sub = STEP[j.stage][1], value = j.paid and "Paid" or S.Money(j.price) }) end
 			end
+			low:SetShown(S.Price() < S.WUBER_LOWEST)
 			empty:SetText(S.driving and "Nobody has asked yet." or "Turn on the switch, and players can ask you.")
 			empty:SetShown(#S.jobs == 0)
 			group:Layout()

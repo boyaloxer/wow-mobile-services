@@ -90,7 +90,7 @@ function S.StopDrive()
 	end
 end
 function S.SetPrice(copper)
-	if not copper or copper < S.LOWEST or copper > 99999999 then return false end
+	if not copper or copper < 0 or copper > 99999999 then return false end
 	prices[S.Price()] = GetTime()
 	app.charDB.price = copper
 	S.SayOffer()
@@ -114,7 +114,7 @@ function S.OnRequest(sender, key, id, place, price, about)
 		if S.IsWarlock() then S.Whisper(sender, "N", id, "closed") end
 		return
 	end
-	local fine = price and price >= S.LOWEST and (price >= S.Price() or prices[price] and GetTime() - prices[price] < GRACE)
+	local fine = price and (price >= S.Price() or prices[price] and GetTime() - prices[price] < GRACE)
 	if not fine then return S.Whisper(sender, "N", id, "price") end
 	local other = job(key)
 	if other and other.stage ~= "new" then return S.Whisper(sender, "N", id, "busy") end
@@ -183,7 +183,7 @@ function S.JobStage(j, s)
 		return remove(j)
 	end
 	j.stage, j.at = s, now()
-	if s == "arrived" and j.paid then return S.JobStage(j, "paid") end
+	if s == "arrived" and (j.paid or j.price == 0) then return S.JobStage(j, "paid") end
 	save()
 end
 function S.DriveGroup()

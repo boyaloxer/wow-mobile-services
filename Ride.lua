@@ -42,7 +42,7 @@ function S.OnOffer(sender, key, o, channel)
 	if channel == "WHISPER" then away[key] = nil end
 	if S.IsAway(key) then return end
 	local other = o.side ~= S.Side() and (o.side == "A" or o.side == "H")
-	if other or not o.price or o.price < S.LOWEST or o.place == "" then S.offers[key] = nil return S.Changed() end
+	if other or not o.price or o.place == "" then S.offers[key] = nil return S.Changed() end
 	o.key, o.name, o.addr, o.at = key, S.Name(sender), sender, GetTime()
 	if not S.offers[key] then S.Log("offer from", o.name .. ":", o.place, S.Money(o.price), o.state, channel == "WHISPER" and "by whisper" or "") end
 	S.offers[key] = o

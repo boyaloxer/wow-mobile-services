@@ -7,11 +7,11 @@
 local _, S = ...
 local AT = "Interface\\AddOns\\WoWMobile_Services\\"
 S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons, food and water. To use this app instead, turn Wuber off in the game's addon list and reload."
-S.LOWEST = 5000 -- 50 silver: nobody on the network takes less, and cheaper offers are shown to nobody
+S.WUBER_LOWEST = 5000 -- 50 silver: we take any price, but Wuber itself shows its players nothing cheaper
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.4", author = "boyaloxer", tablet = true,
+	version = "0.5", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
@@ -88,9 +88,10 @@ function S.Money(copper)
 	if c > 0 then o[#o + 1] = c .. "c" end
 	return table.concat(o, " ")
 end
--- "1g 50s", "80s", "2" (gold) -> copper, or nil
+-- "1g 50s", "80s", "2" (gold), "free" -> copper, or nil
 function S.ReadMoney(text)
 	text = text:lower():gsub("%s", "")
+	if text == "free" then return 0 end
 	if text:match("^%d+$") then return #text < 5 and tonumber(text) * 10000 or nil end
 	local sum, rest = 0, text:gsub("(%d+)([gs])", "")
 	if rest ~= "" or text == "" or #text > 8 then return nil end

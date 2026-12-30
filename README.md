@@ -27,7 +27,8 @@ It isn't made or approved by Wuber's author, and has none of its code, texts or 
 
 It is a quiet guest there: it joins the hidden channel only while the app is open, something is on its way or you offer something, asks who summons or cooks
 only when you look at that page and at most once in a few minutes, and
-repeats an offer every two minutes. Nobody can offer less than 50 silver, as in Wuber.
+repeats an offer every two minutes. Any price goes, free too. (Wuber shows its own players nothing under 50 silver.)
+Nobody is put first: open offers are sorted by price alone, food by your zone and then by price.
 
 What others get to see: an offer holds your zone and where in it you stand, so riders know where they land. Asking for a summon tells the warlock only where you want to go.
 Ordering food or water tells the mage your zone and level. Once they accept, you both get to see where the other is, every 15 seconds at most, until the order is over.
