@@ -60,7 +60,7 @@ class T(Sim):
             if f.endswith(".lua"): run(open(f"{ROOT}/{f}", encoding="utf8").read(), f"@{addon}/{f}", addon, S)
         self.lua.execute(f"SIM.fire('ADDON_LOADED', '{addon}')")
 sim.Sim = T # what a /reload makes, too
-def new(more="", open_="main"):
+def new(more="", open_="summons"):
     s = T(saved=WORLD + more, addons=AD); s.extra = WORLD + more; s.do("SIM.fire('PLAYER_ENTERING_WORLD',true,false) SIM.go(20) A=P.apps.services")
     if open_: s.do(f"P.Phone.OpenApp('services') SIM.go(4) if '{open_}'~='main' then A:Open('{open_}') SIM.go(1) end")
     return s

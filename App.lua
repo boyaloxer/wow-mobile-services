@@ -3,7 +3,7 @@
 -- Services: players who do something for others. Summons from warlocks, food and water from mages.
 --   Wire.lua: every message that is spoken with other players' Wuber. Channel.lua: the hidden channel they meet on.
 --   Ride.lua: being summoned. Drive.lua: summoning others.
---   Food.lua: ordering food and water. Deliver.lua: bringing it. Screens.lua, FoodScreens.lua: what you see. Log.lua: what happened.
+--   Food.lua: ordering food and water. Deliver.lua: bringing it. HomeScreen.lua, Screens.lua, FoodScreens.lua: what you see. Log.lua: what happened.
 local _, S = ...
 local AT = "Interface\\AddOns\\WoWMobile_Services\\"
 S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons, food and water. To use this app instead, turn Wuber off in the game's addon list and reload."
@@ -11,7 +11,7 @@ S.LOWEST = 5000 -- 50 silver: nobody on the network takes less, and cheaper offe
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.3", author = "boyaloxer", tablet = true,
+	version = "0.4", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
@@ -20,10 +20,8 @@ local app = WoWMobile:RegisterApp({
 		S.StartFood(app)
 		S.StartDeliver(app)
 		if S.standDown then return end
-		local tabs = { { screen = "main", label = "Summons", glyph = "person" }, { screen = "food", label = "Food", glyph = "bag" } }
-		if S.IsWarlock() then tabs[3] = { screen = "drive", label = "Offer", glyph = "coin" }
-		elseif S.IsMage() then tabs[3] = { screen = "deliver", label = "Offer", glyph = "coin" } end
-		app:SetTabs(tabs)
+		local offer = S.IsWarlock() and "drive" or S.IsMage() and "deliver" -- only they get a bar at the bottom
+		if offer then app:SetTabs({ { screen = "main", label = "Services", glyph = "grid" }, { screen = offer, label = "Offer", glyph = "coin" } }) end
 		S.StartChannel(app)
 		app:UsePrefix(S.PREFIX, S.Heard)
 		app:RegisterEvent("GROUP_ROSTER_UPDATE", function() S.RideGroup() S.DriveGroup() S.Changed() end)
@@ -141,11 +139,12 @@ end
 -- the one line at the top of the phone: a summon goes before an order
 function S.ShowLive()
 	local r, o = S.ride, S.order
-	if r and not r.over then app:SetLive({ left = "Summon", right = S.RideWord(r), screen = "main" })
+	if r and not r.over then app:SetLive({ left = "Summon", right = S.RideWord(r), screen = "summons" })
 	elseif o and not o.over then app:SetLive({ left = "Food", right = o.stage == "waiting" and "Asking" or "On the way", screen = "food" })
 	else app:ClearLive() end
 end
 function S.Changed()
+	if S.RedrawHome then S.RedrawHome() end
 	if S.Redraw then S.Redraw() end
 	if S.RedrawDrive then S.RedrawDrive() end
 	if S.RedrawFood then S.RedrawFood() end

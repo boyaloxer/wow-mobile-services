@@ -46,7 +46,7 @@ local function doing(r)
 	})[r.stage]
 end
 
-app:AddScreen("main", {
+app:AddScreen("summons", {
 	title = "Summons",
 	build = function(body)
 		local wide = body:GetWidth() - 32
@@ -56,21 +56,7 @@ app:AddScreen("main", {
 		local area = CreateFrame("Frame", nil, body)
 		area:SetPoint("TOPLEFT", 0, -56)
 		area:SetSize(body:GetWidth(), body:GetHeight() - 56)
-		if S.standDown then -- nothing to look for: the page says why, from the top
-			input:Hide()
-			area:SetPoint("TOPLEFT", 0, 0)
-			area:SetHeight(body:GetHeight())
-		end
 		local scroll = UI.Scroll(area)
-		local notice = scroll:Add(CreateFrame("Frame", nil, scroll.body), 10)
-		notice:SetSize(wide, 146)
-		UI.Box(notice, 20, "surface")
-		local title = UI.Text(notice, "Use Wuber", { size = 20, weight = "bold", width = wide - 32 })
-		title:SetPoint("TOPLEFT", notice, "TOPLEFT", 16, -16)
-		local why = UI.Text(notice, S.USE_THAT, { size = 14, width = wide - 32, lines = 5 })
-		why:SetPoint("TOPLEFT", notice, "TOPLEFT", 16, -46)
-		notice:SetHeight(46 + why:GetStringHeight() + 18)
-
 		local card = S.Card(scroll, wide, function()
 			local r = S.ride
 			if r.over then S.ForgetRide() elseif r.stage == "arrived" then S.EndRide() else S.CancelRide() end
@@ -79,16 +65,13 @@ app:AddScreen("main", {
 		local empty = scroll:Paragraph(" ")
 		local group = scroll:Add(UI.Group(scroll.body), 14)
 		local rows = {}
-		local more = scroll:Add(UI.Group(scroll.body), 14)
-		more:Row({ title = "Log", chevron = true, onClick = function() app:Open("log") end })
-		more:Layout()
 		local foot = scroll:Paragraph("You pay in the game's trade window, once you're there. Works with players who use Wuber. Not made by its author.")
 
 		function S.Redraw(opening) -- opening: the page isn't on the screen yet
 			if not opening and not body:IsVisible() then return end
 			local r = S.ride
 			card:Say(r, r and r.place, r and r.name .. ", " .. S.Money(r.price), r and doing(r), r and (r.over and "Close" or r.stage == "arrived" and "Done" or "Cancel"))
-			local list = (S.standDown or r and not r.over) and {} or S.Offers(input:GetText() ~= "" and input:GetText() or nil)
+			local list = (r and not r.over) and {} or S.Offers(input:GetText() ~= "" and input:GetText() or nil)
 			for i = 1, math.max(#list, #rows) do
 				local d, row = list[i], rows[i]
 				if not row then
@@ -109,10 +92,8 @@ app:AddScreen("main", {
 			end
 			empty:SetText(input:GetText() ~= "" and "Nobody offers that right now." or S.on and "Nobody offers a summon yet. Offers appear here as they are heard." or S.barred and "The channel didn't let us in. Trying again later."
 				or "Looking for warlocks.")
-			empty:SetShown(not S.standDown and #list == 0 and (not r or r.over))
-			notice:SetShown(S.standDown)
+			empty:SetShown(#list == 0 and (not r or r.over))
 			group:SetShown(#list > 0)
-			foot:SetShown(not S.standDown)
 			group:Layout()
 			scroll:Layout()
 		end

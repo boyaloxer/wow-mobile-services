@@ -50,7 +50,7 @@ function S.TickChannel()
 	end
 	if S.on then
 		if not indexOf(S.ChannelName(at)) then S.on, tried = false, nil -- the player left it, or a loading screen did
-		elseif S.open and app:CurrentScreen() == "main" and not S.driving and not next(S.offers) and t - S.on > ASK_FIRST and (not asked or t - asked > ASK) then
+		elseif S.open and app:CurrentScreen() == "summons" and not S.driving and not next(S.offers) and t - S.on > ASK_FIRST and (not asked or t - asked > ASK) then
 			asked = t
 			S.Say(S.Pack("Q", 0))
 		end

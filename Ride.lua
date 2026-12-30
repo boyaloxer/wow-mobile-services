@@ -12,7 +12,7 @@ S.offers = {}
 local away = {}
 
 local function now() return time() end
-local function tell(title, text) app:Notify({ title = title, text = text, screen = "main" }) end
+local function tell(title, text) app:Notify({ title = title, text = text, screen = "summons" }) end
 local LIVE = { asking = "Asking", accepted = "Accepted", line = "In line", invited = "Invited", group = "In the group", summoning = "Summoning", arrived = "Pay" }
 function S.RideWord(r) return LIVE[r.stage] end
 local function save()
