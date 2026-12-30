@@ -21,7 +21,9 @@ end
 function S.ChannelIndex() return at and tried and S.on and indexOf(S.ChannelName(at)) or nil end
 function S.Say(text)
 	local i = S.ChannelIndex()
-	return i and app:SendRaw(S.PREFIX, text, "CHANNEL", i) or false
+	if not i then return false end
+	S.Log("to all:", text)
+	return app:SendRaw(S.PREFIX, text, "CHANNEL", i, S.Sent)
 end
 function S.HearsOthers() return S.heardOthers ~= nil and GetTime() - S.heardOthers < 180 and S.ChannelIndex() ~= nil end
 
@@ -33,6 +35,7 @@ end
 function S.LeaveChannel() drop() at = nil end
 -- the game says no to a name (full, a password, a ban): the next one
 local function onward()
+	S.Log("not let into", S.ChannelName(at or 1) or "?")
 	drop()
 	at = (at or 0) + 1
 	if not S.ChannelName(at) then at, S.barred = nil, GetTime() + RETRY end
@@ -42,7 +45,7 @@ function S.TickChannel()
 	local t = GetTime()
 	if S.open or S.driving or S.ride and not S.ride.over then last = t end
 	if not last or t - last > STAY then
-		if S.on or tried then S.LeaveChannel() end
+		if S.on or tried then S.Log("left the channel") S.LeaveChannel() end
 		return
 	end
 	if S.on then
@@ -57,15 +60,19 @@ function S.TickChannel()
 	if not tried then
 		at = at or 1
 		local join = JoinTemporaryChannel or JoinChannelByName
-		if not S.ChannelName(at) or not join or not room() then return end
+		if not S.ChannelName(at) or not join then return end
+		if not room() then
+			if not S.crowded then S.crowded = true S.Log("no channel joined: the player has nearly all the game allows") end
+			return
+		end
 		tried = t
 		join(S.ChannelName(at))
-	elseif t - tried >= 1 and indexOf(S.ChannelName(at)) then S.on = t S.JoinedChannel()
+	elseif t - tried >= 1 and indexOf(S.ChannelName(at)) then S.on = t S.Log("joined", S.ChannelName(at)) S.JoinedChannel()
 	elseif t - tried > TAKES then onward() end
 end
 
 function S.StartChannel(app)
-	at, asked, tried, last, born, S.on, S.barred, S.heardOthers = nil, nil, nil, nil, GetTime(), false, nil, nil
+	at, asked, tried, last, born, S.on, S.barred, S.heardOthers, S.crowded = nil, nil, nil, nil, GetTime(), false, nil, nil, nil
 	app:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, _, _, _, _, _, name)
 		kind, name = S.Read(kind), S.Read(name)
 		local ours = at and S.ChannelName(at)

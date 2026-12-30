@@ -7,6 +7,7 @@ Summons for now; food and water are next.
 
 - **Get a summon.** Which warlocks summon right now, where to, and for how much. Ask one, and follow it from the invite to the arrival.
 - **Give summons** (warlocks). Set your price, and players ask you. You accept each one yourself; the rest wait in line.
+- **Log.** What the app did and what others answered. If something doesn't work, look there first. It stays on your computer.
 
 Invites, summons and gold all go through the game's own windows. The app never accepts, trades or pays for you.
 
@@ -14,7 +15,7 @@ Invites, summons and gold all go through the game's own windows. The app never a
 
 1. Install [WoW Mobile](https://github.com/boyaloxer/wow-mobile).
 2. Press **Code**, then **Download ZIP**. Put the folder from it in `World of Warcraft/_forever_/Interface/AddOns` and rename it to `WoWMobile_Services`.
-3. Restart the game. If you have Wuber, turn it off in the game's addon list: while it is on, Services does nothing.
+3. Restart the game. If you have Wuber, turn it off in the game's addon list: while it is on, Services only tells you to use Wuber.
 
 ## Works with Wuber
 

@@ -69,10 +69,11 @@ function S.OnQuestion(sender, key, channel)
 end
 function S.SetDriving(on)
 	if on then
-		if S.standDown then return app:Alert({ title = "Wuber is on", text = "It does this already. To use Services, turn it off in the game's addon list and reload." }) end
+		if S.standDown then return app:Alert({ title = "Use Wuber", text = S.USE_THAT }) end
 		if not S.IsWarlock() then return end
 		if S.RideOn() then return app:Alert({ title = "Not now", text = "You have a summon on the way yourself." }) end
 		S.driving, app.charDB.driving, sig = true, true, nil
+		S.Log("offering summons for", S.Money(S.Price()))
 		S.TickChannel()
 		S.SayOffer()
 	else S.StopDrive() end
@@ -81,6 +82,7 @@ end
 function S.StopDrive()
 	if not S.driving then return end
 	S.driving, app.charDB.driving = false, nil
+	S.Log("stopped offering")
 	S.Say(S.Pack("X"))
 	for i = #S.jobs, 1, -1 do -- who is invited or here is still taken care of
 		local j = S.jobs[i]

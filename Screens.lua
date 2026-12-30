@@ -28,7 +28,20 @@ app:AddScreen("main", {
 		local area = CreateFrame("Frame", nil, body)
 		area:SetPoint("TOPLEFT", 0, -56)
 		area:SetSize(body:GetWidth(), body:GetHeight() - 56)
+		if S.standDown then -- nothing to look for: the page says why, from the top
+			input:Hide()
+			area:SetPoint("TOPLEFT", 0, 0)
+			area:SetHeight(body:GetHeight())
+		end
 		local scroll = UI.Scroll(area)
+		local notice = scroll:Add(CreateFrame("Frame", nil, scroll.body), 10)
+		notice:SetSize(wide, 146)
+		UI.Box(notice, 20, "surface")
+		local title = UI.Text(notice, "Use Wuber", { size = 20, weight = "bold", width = wide - 32 })
+		title:SetPoint("TOPLEFT", notice, "TOPLEFT", 16, -16)
+		local why = UI.Text(notice, S.USE_THAT, { size = 14, width = wide - 32, lines = 5 })
+		why:SetPoint("TOPLEFT", notice, "TOPLEFT", 16, -46)
+		notice:SetHeight(46 + why:GetStringHeight() + 18)
 
 		local card = scroll:Add(CreateFrame("Frame", nil, scroll.body), 10)
 		card:SetSize(wide, 118)
@@ -54,6 +67,9 @@ app:AddScreen("main", {
 		local empty = scroll:Paragraph(" ")
 		local group = scroll:Add(UI.Group(scroll.body), 14)
 		local rows = {}
+		local more = scroll:Add(UI.Group(scroll.body), 14)
+		more:Row({ title = "Log", chevron = true, onClick = function() app:Open("log") end })
+		more:Layout()
 		local foot = scroll:Paragraph("You pay in the game's trade window, once you're there. Works with players who use Wuber. Not made by its author.")
 
 		function S.Redraw(opening) -- opening: the page isn't on the screen yet
@@ -86,10 +102,11 @@ app:AddScreen("main", {
 					UI.Paint(row.title, "SetTextColor", busy and "faint" or "text")
 				end
 			end
-			empty:SetText(S.standDown and "The addon Wuber is on and does this already. To use Services, turn it off in the game's addon list and reload."
-				or input:GetText() ~= "" and "Nobody offers that right now." or S.on and "Nobody offers a summon yet. Offers appear here as they are heard." or S.barred and "The channel didn't let us in. Trying again later."
+			empty:SetText(input:GetText() ~= "" and "Nobody offers that right now." or S.on and "Nobody offers a summon yet. Offers appear here as they are heard." or S.barred and "The channel didn't let us in. Trying again later."
 				or "Looking for warlocks.")
-			empty:SetShown(#list == 0 and (not r or r.over))
+			empty:SetShown(not S.standDown and #list == 0 and (not r or r.over))
+			notice:SetShown(S.standDown)
+			group:SetShown(#list > 0)
 			foot:SetShown(not S.standDown)
 			group:Layout()
 			scroll:Layout()
@@ -127,7 +144,7 @@ app:AddScreen("drive", {
 		function S.RedrawDrive(opening)
 			if not opening and not body:IsVisible() then return end
 			local _, _, _, zone = S.Place()
-			switch:Set({ sub = S.standDown and "Wuber does this now." or S.driving and S.CantInvite() and "Paused: only a group's leader can invite." or S.driving and ("On, to " .. (zone or "nowhere")) or "Off. Players come to where you are." })
+			switch:Set({ sub = S.driving and S.CantInvite() and "Paused: only a group's leader can invite." or S.driving and ("On, to " .. (zone or "nowhere")) or "Off. Players come to where you are." })
 			for i = 1, math.max(#S.jobs, #rows) do
 				local j, row = S.jobs[i], rows[i]
 				if not row then
@@ -154,4 +171,21 @@ app:AddScreen("drive", {
 		body.price:SetText(S.Money(S.Price()))
 		S.RedrawDrive(true)
 	end,
+})
+
+app:AddScreen("log", {
+	title = "Log",
+	build = function(body)
+		local scroll = UI.Scroll(body)
+		scroll:Paragraph("What Services did, newest first. It's kept on this computer, and saved when you type /reload or log out.")
+		local text = scroll:Add(UI.Text(scroll.body, " ", { size = 12, width = body:GetWidth() - 40, lines = 400 }), 12, 20)
+		function S.RedrawLog(opening)
+			if not opening and not body:IsVisible() then return end
+			local log, o = app.db.log, {}
+			for i = #log, math.max(1, #log - 59), -1 do o[#o + 1] = log[i] end
+			text:SetText(table.concat(o, "\n"))
+			scroll:Layout()
+		end
+	end,
+	onShow = function() S.RedrawLog(true) end,
 })

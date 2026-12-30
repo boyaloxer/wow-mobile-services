@@ -74,7 +74,8 @@ s = new("X.shut.WuberRideA=true "); s.do("SIM.go(6)"); check(s, "one that lets n
 s = new("for _,w in ipairs({'Ride','Lift','Road','Trip','Fare','Route'}) do X.shut['Wuber'..w..'A']=true end "); s.do("SIM.go(60)"); check(s, "all shut: it says so and rests", "#X.tab==6 and not S.on and SIM.find(\"The channel didn't let us in. Trying again later.\")")
 s = new("X.others=17 "); check(s, "no channel is taken when the player has nearly all", "#X.tab==0")
 s = new("X.loaded.Wuber=true X.class='WARLOCK' "); s.do("offer('Bea Dark','Tanaris',10000) hear('R~1~abcdef~The Barrens~10000~0','Ana Bell') S.SetDriving(true) SIM.go(20)"); check(s, "with Wuber on it stays off the network altogether", "#X.tab==0 and #out()==0 and not S.driving and not next(S.offers)")
-s = new("X.loaded.Wuber=true "); check(s, "and the page says why", "SIM.find(\"The addon Wuber is on and does this already. To use Services, turn it off in the game's addon list and reload.\") and not SIM.find('Cancel')"); shot(s, "2-wuber")
+s = new("X.loaded.Wuber=true "); check(s, "and the page says to use that one, with nothing to look for", "SIM.find('Use Wuber') and SIM.find(S.USE_THAT) and SIM.find('Log') and not A.screens.main.body.input:IsVisible() and not SIM.find('Looking for warlocks.')"); shot(s, "2-wuber")
+s = new("X.others=17 "); s.do("SIM.go(20)"); check(s, "the log says why no channel was joined, once", "(function() local n=0 for _,l in ipairs(A.db.log) do if l:find('no channel joined') then n=n+1 end end return n==1 end)()")
 
 # being summoned
 RIDE = "offer('Bea Dark','Tanaris',15000,'open',nil,'A',4,2) offer('Cy Elm','Winterspring',8000) offer('Di Fox','Ratchet',6000,'busy') SIM.go(.5) "
@@ -101,6 +102,12 @@ s = new(); s.do(RIDE + "hear('X~1','Bea Dark','CHANNEL')"); check(s, "an offer t
 s = new(); s.do(RIDE + "S.AskRide(S.offers['bea dark']) hear('A~1~'..S.ride.id..'~15000~5','Bea Dark') say('gift') group('Bea Dark') say('arrived') SIM.go(.5)"); check(s, "a gift costs nothing", "S.ride.over and S.ride.good and S.ride.price==0")
 s = new(); s.do("hear('D~1~|cffff0000Ev|Hil~1~1~1~9000','Bad Guy') hear('D~1','Bad Guy') hear('D','X Y') hear('','X Y') hear('S~1','X Y') hear('A~1~abc','X Y') hear('D~2~Tanaris~1~1~1~9000~~open','New One') hear('D~1~Tanaris~1~1~1~9000~~open~1~4~A','Guild Mate','GUILD') hear('N~1~abcdef~busy','X Y') SIM.go(1)"); check(s, "rubbish, codes and other versions do no harm", "(function() for k,d in pairs(S.offers) do if d.place:find('|') then return false end end return not S.offers['new one'] and not S.offers['guild mate'] end)()")
 s = new(open_=None); s.do("A.db.known={['Bea Dark']={at=time()-100,side='A'},['Old One']={at=time()-90000,side='A'},['Evil Orc']={at=time(),side='H'}} P.Phone.OpenApp('services') SIM.go(4)"); check(s, "warlocks of the last day are asked by whisper", "#out('Q','WHISPER')==1 and last('Q')[4]=='Bea Dark'")
+
+# the log
+s = new(); s.do(RIDE + "local f=C_ChatInfo.SendAddonMessage C_ChatInfo.SendAddonMessage=function(...) f(...) return 9 end S.AskRide(S.offers['bea dark']) hear('N~1~'..S.ride.id..'~busy','Bea Dark') SIM.go(1) all=table.concat(A.db.log,'\\n')")
+check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.2',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
+s.do("SIM.press('Close') SIM.go(.3) SIM.press('Log') SIM.go(1)"); check(s, "and has a page", "A:CurrentScreen()=='log'"); shot(s, "11-log")
+s.do("for i=1,400 do S.Log('line',i) end"); check(s, "it doesn't grow without end", "#A.db.log==300")
 
 # summoning others
 W = "X.class='WARLOCK' "; ON = "S.SetDriving(true) SIM.go(6) "; ASK = "hear('R~1~abcdef~The Barrens~10000~0~12~2.9.33','Ana Bell-CAMWOWEU4Realm7') "

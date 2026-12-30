@@ -2,16 +2,18 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Services: players who do something for others. Summons for now; food and water are next.
 --   Wire.lua: every message that is spoken with other players' Wuber. Channel.lua: the hidden channel they meet on.
---   Ride.lua: being summoned. Drive.lua: summoning others. Screens.lua: what you see.
+--   Ride.lua: being summoned. Drive.lua: summoning others. Screens.lua: what you see. Log.lua: what happened.
 local _, S = ...
 local AT = "Interface\\AddOns\\WoWMobile_Services\\"
+S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons. To use this app instead, turn Wuber off in the game's addon list and reload."
 S.LOWEST = 5000 -- 50 silver: nobody on the network takes less, and cheaper offers are shown to nobody
 
 S.app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.1", author = "boyaloxer", tablet = true,
+	version = "0.2", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
+		S.StartLog(app)
 		S.StartRide(app)
 		S.StartDrive(app)
 		if S.standDown then return end
@@ -112,6 +114,7 @@ function S.TradeDone()
 	local t = S.trade
 	S.trade = nil
 	if not t then return end
+	S.Log("traded with", t.key, "| got", t.got, "| gave", t.gave)
 	S.RideTrade(t) S.DriveTrade(t)
 end
 

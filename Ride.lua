@@ -24,11 +24,13 @@ local function over(text, good)
 	local r = S.ride
 	if not r then return end
 	r.over, r.text, r.good = true, text, good
+	S.Log("ride over:", text)
 	save()
 end
 local ORDER = { asking = 1, accepted = 2, line = 2, invited = 3, group = 4, summoning = 5, arrived = 6 }
 local function stage(s)
 	S.ride.stage = s
+	S.Log("ride now", s)
 	save()
 end
 
@@ -41,6 +43,7 @@ function S.OnOffer(sender, key, o, channel)
 	local other = o.side ~= S.Side() and (o.side == "A" or o.side == "H")
 	if other or not o.price or o.price < S.LOWEST or o.place == "" then S.offers[key] = nil return S.Changed() end
 	o.key, o.name, o.addr, o.at = key, S.Name(sender), sender, GetTime()
+	if not S.offers[key] then S.Log("offer from", o.name .. ":", o.place, S.Money(o.price), o.state, channel == "WHISPER" and "by whisper" or "") end
 	S.offers[key] = o
 	app.db.known = app.db.known or {}
 	app.db.known[sender] = { at = now(), side = S.Side() }
@@ -50,6 +53,7 @@ end
 function S.OnOfferGone(key) S.offers[key] = nil S.Changed() end
 function S.Unreached(key)
 	away[key], S.offers[key] = GetTime(), nil
+	S.Log("can't be reached:", key)
 	local r = S.ride
 	if r and not r.over and r.key == key and r.stage == "asking" then over(r.name .. " can't be reached. Try somebody else.") end
 	S.JobLost(key)
@@ -89,7 +93,7 @@ end
 function S.RideOn() return S.ride ~= nil and not S.ride.over end
 -- -> nil, or why this one can't be asked now
 function S.WhyNoRide(d)
-	if S.standDown then return "Wuber is on and does this already. To use Services, turn it off in the game's addon list and reload." end
+	if S.standDown then return S.USE_THAT end
 	if S.RideOn() then return "You already have a summon on the way." end
 	if S.driving then return "You're summoning others. Stop that first." end
 	if IsInGroup() and not S.UnitOf(d.key) then return "Leave your group first: the warlock has to invite you." end
@@ -99,7 +103,7 @@ end
 local function ask(r) S.Whisper(r.addr, "R", r.id, r.place, r.price, 0) end
 function S.AskRide(d)
 	local why = S.WhyNoRide(d)
-	if why then return app:Alert({ title = "Not now", text = why }) end
+	if why then S.Log("asked, but:", why) return app:Alert({ title = "Not now", text = why }) end
 	S.ride = { id = S.NewId(), key = d.key, name = d.name, addr = d.addr, place = d.place, price = d.price, stage = "asking", at = now(), heard = now() }
 	ask(S.ride)
 	save()

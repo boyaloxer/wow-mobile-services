@@ -37,10 +37,13 @@ function S.Pack(kind, ...)
 	for i = 1, select("#", ...) do o[#o + 1] = clean((select(i, ...))) end
 	return table.concat(o, "~")
 end
+-- the game says how it went only when it didn't
+function S.Sent(result) if result ~= 0 then S.Log("the game refused a message:", result) end end
 S.whispered = {} -- key -> { name, at }: when the game says there is no such player, it was one of these
 local function post(to, text)
 	S.whispered[S.Key(to)] = { name = to, at = GetTime() }
-	return app:SendRaw(S.PREFIX, text, "WHISPER", to)
+	S.Log("to", to .. ":", text)
+	return app:SendRaw(S.PREFIX, text, "WHISPER", to, S.Sent)
 end
 function S.Whisper(to, ...) return post(to, S.Pack(...)) end
 function S.WhisperOffer(to, o) return post(to, S.PackOffer(o)) end
@@ -83,6 +86,7 @@ function S.Heard(text, sender, channel)
 	if kind == "X" then return S.OnOfferGone(key) end
 	if kind == "Q" then return S.OnQuestion(sender, key, channel) end
 	if channel ~= "WHISPER" then return end
+	S.Log("from", sender .. ":", (words(text, 120)))
 	local id = f[1]
 	if not id or not id:match("^%a%a%a%a%a%a$") then return end
 	if kind == "R" then S.OnRequest(sender, key, id, words(f[2], 40), int(f[3]), f[9] == "g")
