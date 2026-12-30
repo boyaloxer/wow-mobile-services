@@ -24,7 +24,7 @@ app:AddScreen("portals", {
 	build = function(body)
 		local wide = body:GetWidth() - 32
 		local scroll = UI.Scroll(body)
-		local card = S.Card(scroll, wide, function()
+		local card = S.Card(scroll, wide, { "Asked", "On the way", "Here", "Open" }, function()
 			if S.gate.over then return S.ForgetGate() end
 			if S.gate.stage == "asking" then return S.CancelGate() end
 			app:Alert({ title = "Cancel the portal?", text = S.gate.name .. " has said yes.", buttons = { { "Keep it", primary = true }, { "Cancel portal", S.CancelGate, danger = true } } })
@@ -35,28 +35,45 @@ app:AddScreen("portals", {
 			body.city = cities[1]
 			for _, i in ipairs(cities) do if i == want then body.city = i end end
 		end
-		local options = {}
-		for n, i in ipairs(cities) do options[n] = { i, S.CityName(i) } end
-		local where = #options > 0 and scroll:Add(UI.Segment(scroll.body, { options = options, width = wide,
-			get = function() return body.city end, set = function(i) body.city, app.charDB.city = i, i S.Changed() end }), 10)
+		-- the cities, each with the picture of its portal
+		local where = #cities > 0 and scroll:Add(CreateFrame("Frame", nil, scroll.body), 10)
+		if where then
+			local w = (wide - 10 * (#cities - 1)) / #cities
+			where:SetSize(wide, 100)
+			for n, i in ipairs(cities) do
+				local b = CreateFrame("Button", nil, where)
+				b:SetSize(w, 100)
+				b:SetPoint("LEFT", where, "LEFT", (n - 1) * (w + 10), 0)
+				UI.Box(b, 20, "surface")
+				UI.Picture(b, 50, S.CityPic(i)):SetPoint("TOP", b, "TOP", 0, -14)
+				b.name = UI.Text(b, S.CityName(i), { size = 13, weight = "medium", width = w - 8, justify = "CENTER" })
+				b.name:SetPoint("BOTTOM", b, "BOTTOM", 0, 13)
+				b.ring = UI.Ring(b, 20)
+				b:SetScript("OnClick", function() app:PlaySound("tap") body.city, app.charDB.city = i, i S.Changed() end)
+				b.city, where[n] = i, b
+			end
+		end
 		local all = scroll:Add(UI.Button(scroll.body, { text = "Ask all mages", onClick = function() app:Open("offerfare") end }), 12)
-		local empty = scroll:Paragraph(" ")
+		local empty = scroll:Add(UI.Empty(scroll.body, wide, S.PIC.rune), 10)
 		local group = scroll:Add(UI.Group(scroll.body), 14)
 		local rows = {}
-		scroll:Paragraph("Works with players who use Hitchhiker or Muber. Not made by their authors.")
+		scroll:Note("Works with players who use Hitchhiker or Muber.\nNot made by their authors.")
 
 		function S.RedrawPortals(opening)
 			if not opening and not body:IsVisible() then return end
 			local o, on, city = S.gate, S.GateOn(), body.city
-			card:Say(o, o and S.CityName(o.city), o and (o.name and o.name .. ", " or "") .. S.Money(o.fare), o and doing(o), o and (o.over and "Close" or "Cancel"))
+			card:Say(o, o and { picture = S.CityPic(o.city), title = S.CityName(o.city), class = o.name and "Mage", who = o.name or "Any mage", price = S.Money(o.fare), step = ({ asking = 1, coming = 2, here = 3, open = 4 })[o.stage], text = doing(o), button = o.over and "Close" or "Cancel" })
 			local usable = not on and city ~= nil and not S.NoPortals()
-			if where then where:SetShown(usable) end
+			if where then
+				where:SetShown(usable)
+				for _, b in ipairs(where) do b.ring:SetShown(b.city == city) UI.Paint(b.name, "SetTextColor", b.city == city and "text" or "sub") end
+			end
 			all:SetShown(usable)
 			local list = usable and S.GatesTo(city) or {}
 			for i = 1, math.max(#list, #rows) do
 				local g, row = list[i], rows[i]
 				if not row then
-					row = group:Row({ title = " ", sub = " ", value = " ", onClick = function(self)
+					row = group:Row({ picture = S.PIC.mage, title = " ", sub = " ", value = " ", strong = true, onClick = function(self)
 						local g, city = self.gate, body.city
 						local fare = g.prices[city]
 						if not fare then return end
@@ -71,10 +88,14 @@ app:AddScreen("portals", {
 				row:SetShown(g ~= nil)
 				if g then
 					row:Set({ title = g.name, sub = (g.net == "mu" and (g.place ~= "" and "Go to " .. g.place or "You go to them") or "Comes to you") .. (g.busy and ", busy" or ""), value = S.Money(g.prices[city]) })
-					UI.Paint(row.title, "SetTextColor", g.busy and "faint" or "text")
+					UI.Paint(row.title, "SetTextColor", g.busy and "faint" or UI.ClassColor("Mage"))
+					UI.Paint(row.value, "SetTextColor", g.busy and "faint" or g.prices[city] == 0 and "good" or "text")
+					row.picture:SetAlpha(g.busy and .45 or 1)
 				end
 			end
-			empty:SetText(S.NoPortals() and S.WhyNoGate(1, 0) or (S.Linked("hh") or S.Linked("mu")) and "No mage has offered this yet. You can still ask them all." or "Looking for mages.")
+			if S.NoPortals() then empty:Say("No portals here", S.WhyNoGate(1, 0))
+			elseif S.Linked("hh") or S.Linked("mu") then empty:Say("No mage has offered this yet", "You can still ask them all.")
+			else empty:Say("Looking for mages") end
 			empty:SetShown(not on and #list == 0)
 			group:SetShown(#list > 0)
 			group:Layout()
@@ -89,6 +110,7 @@ app:AddScreen("offerfare", {
 	title = "Ask all mages",
 	build = function(body)
 		local scroll = UI.Scroll(body)
+		body.to = scroll:Add(UI.Group(scroll.body), 10):Row({ picture = S.PIC.rune, title = " ", sub = "The first mage who says yes gets it" })
 		scroll:Heading("What you pay")
 		local fare = scroll:Add(UI.Input(scroll.body, { hint = "50s", max = 8, onEnter = function() body.fare:ClearFocus() end }), 8)
 		body.fare = fare
@@ -106,7 +128,8 @@ app:AddScreen("offerfare", {
 	onShow = function(body)
 		local city = app.charDB.city or S.OurCities()[1]
 		body.fare:SetText(S.Money(app.charDB.payGate or 5000))
-		body.about:SetText(("A portal to %s. The first mage who says yes gets it. Mages with Hitchhiker only hear offers from %s. All of them get to see which place you're in."):format(S.CityName(city), S.Money(S.FLOOR)))
+		if city then body.to:Set({ picture = S.CityPic(city), title = "A portal to " .. S.CityName(city) }) end
+		body.about:SetText(("Mages with Hitchhiker only hear offers from %s. All of them get to see which place you're in."):format(S.Money(S.FLOOR)))
 		body.scroll:Layout()
 	end,
 })
@@ -127,8 +150,8 @@ app:AddScreen("gate", {
 	build = function(body)
 		local scroll = UI.Scroll(body)
 		local top = scroll:Add(UI.Group(scroll.body), 10)
-		local switch = top:Row({ title = "Open portals", sub = " ", toggle = { get = function() return S.opening end, set = function(on) if on then S.StartOpening() else S.StopOpening() end S.Changed() end } })
-		local stock = top:Row({ title = "Rune of Portals", sub = " " })
+		local switch = top:Row({ picture = S.PIC.mage, title = "Open portals", sub = " ", toggle = { get = function() return S.opening end, set = function(on) if on then S.StartOpening() else S.StopOpening() end S.Changed() end } })
+		local stock = top:Row({ picture = S.PIC.rune, title = "Rune of Portals", sub = " " })
 		scroll:Heading("Your price")
 		local price = scroll:Add(UI.Input(scroll.body, { hint = "50s", max = 8, onEnter = function(text)
 			if not S.SetGatePrice(S.ReadMoney(text)) then app:Alert({ title = "Not a price", text = "Write it like 1g 50s." }) end
@@ -137,7 +160,7 @@ app:AddScreen("gate", {
 		end }), 8)
 		body.price = price
 		scroll:Heading("Requests")
-		local empty = scroll:Paragraph(" ")
+		local empty = scroll:Add(UI.Empty(scroll.body, UI.Wide(scroll.body), S.PIC.rune), 0)
 		local group = scroll:Add(UI.Group(scroll.body), 8)
 		local rows = {}
 		function S.RedrawGate(opening)
@@ -147,7 +170,7 @@ app:AddScreen("gate", {
 			for i = 1, math.max(#S.calls, #rows) do
 				local c, row = S.calls[i], rows[i]
 				if not row then
-					row = group:Row({ title = " ", sub = " ", value = " ", onClick = function(self)
+					row = group:Row({ picture = S.PIC.rune, title = " ", sub = " ", value = " ", strong = true, onClick = function(self)
 						local c = self.call
 						local step = STEP[c.stage]
 						local text = ("To %s, for %s. "):format(S.CityName(c.city), S.Money(c.fare))
@@ -162,9 +185,9 @@ app:AddScreen("gate", {
 				end
 				row.call = c
 				row:SetShown(c ~= nil)
-				if c then row:Set({ title = c.name, sub = line(c), value = S.Money(c.fare) }) end
+				if c then row:Set({ picture = S.CityPic(c.city), title = c.name, sub = line(c), value = S.Money(c.fare) }) end
 			end
-			empty:SetText(S.opening and "Nobody has asked yet." or "Turn on the switch, and players can ask.")
+			if S.opening then empty:Say("Nobody has asked yet", "Requests appear here.") else empty:Say("You're not opening any", "Turn on the switch, and players can ask.") end
 			empty:SetShown(#S.calls == 0)
 			group:SetShown(#S.calls > 0)
 			group:Layout()

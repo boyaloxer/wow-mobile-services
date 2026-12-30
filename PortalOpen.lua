@@ -48,7 +48,7 @@ function S.OpenRests()
 	if S.Try(IsInInstance) then return "Paused in here." end
 	if S.Try(UnitIsDeadOrGhost, "player") then return "Paused while you're dead." end
 	if S.CantInvite() then return "Paused: you can't invite in this group." end
-	if S.Runes() == 0 then return "Paused: you have no Rune of Portals." end
+	if S.Runes() == 0 then return "Paused: no Rune of Portals left." end
 end
 local function words(net, on)
 	local cities = S.MyCities()

@@ -5,7 +5,7 @@ from kit import *
 
 # ordering food and water
 M = "mage('Mia Frost',5000) mage('Ned Ice',3000) SIM.go(.5) "
-s = new(open_="food"); check(s, "the food page asks on the channel who cooks, once", "last('E')[2]=='E~1~e1~a~A' and last('E')[3]=='CHANNEL' and #out('E')==1 and #out('Q')==0 and SIM.find('No mage delivers right now. They appear here as they are heard.')"); shot(s, "12-food-empty")
+s = new(open_="food"); check(s, "the food page asks on the channel who cooks, once", "last('E')[2]=='E~1~e1~a~A' and last('E')[3]=='CHANNEL' and #out('E')==1 and #out('Q')==0 and SIM.find('No mage delivers right now')"); shot(s, "12-food-empty")
 s.do("SIM.go(60)"); check(s, "not again soon", "#out('E')==1")
 s.do(M + "mage('Orc Mage',10,'40~0~5000~1413~0~77') hear('E~1~e1~1~H~40~0~10~1413~0~77','Evil Orc','CHANNEL') mage('Far One',100,'0~0~5000~1446~0~77') mage('No Water',90,'0~40~5000~1413~0~07') mage('Old Wuber',7000,'r~r~5000~1413~0') hear('E~1~e2~1~A~40~0~10~1413~0~77','New Kind','CHANNEL') SIM.go(.5)")
 check(s, "mages: our zone first, then the cheapest; not the other side, nor who can't bring it", "(function() local o={} for _,c in ipairs(S.Mages()) do o[#o+1]=c.name end return table.concat(o,',') end)()=='Orc Mage,Ned Ice,Mia Frost,Old Wuber,Far One'"); shot(s, "13-mages")

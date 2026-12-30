@@ -9,7 +9,7 @@ check(s, "prices as people write them", "S.ReadMoney('1g 50s')==15000 and S.Read
 
 # the channel
 check(s, "nothing is joined or sent while nobody uses it", "#X.tab==0 and #out()==0")
-s = new(); check(s, "open: the alliance's channel, and it says it is looking", "X.tab[1]=='WuberRideA' and #X.tab==1 and S.on and SIM.find('Nobody offers a summon yet. Offers appear here as they are heard.')"); shot(s, "1-empty")
+s = new(); check(s, "open: the alliance's channel, and it says it is looking", "X.tab[1]=='WuberRideA' and #X.tab==1 and S.on and SIM.find('Nobody offers a summon yet')"); shot(s, "1-empty")
 s.do("SIM.go(8)"); check(s, "when nobody is heard it asks once", "#out('Q','CHANNEL')==1 and last('Q')[2]=='Q~1~0' and last('Q')[4]==5"); s.do("SIM.go(200)"); check(s, "and not again soon", "#out('Q')==1")
 s.do("P.Phone.GoHome(true) SIM.go(60)"); check(s, "it stays a little after closing", "X.joined.WuberRideA"); s.do("SIM.go(70)"); check(s, "then leaves", "not X.joined.WuberRideA and X.left==1")
 s = new("SIM.faction='Horde' "); check(s, "the horde has its own", "X.tab[1]=='WuberRideH'")
@@ -48,7 +48,7 @@ s = new(open_=None); s.do("A.db.known={['Bea Dark']={at=time()-100,side='A'},['O
 
 # the log
 s = new(); s.do(RIDE + "local f=C_ChatInfo.SendAddonMessage C_ChatInfo.SendAddonMessage=function(...) f(...) return 9 end S.AskRide(S.offers['bea dark']) hear('N~1~'..S.ride.id..'~busy','Bea Dark') SIM.go(1) all=table.concat(A.db.log,'\\n')")
-check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.9',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
+check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.10',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
 s.do("SIM.press('Close') SIM.go(.3) A:Open('main') SIM.go(1) SIM.press('Log') SIM.go(1)"); check(s, "and has a page", "A:CurrentScreen()=='log'"); shot(s, "11-log")
 s.do("for i=1,400 do S.Log('line',i) end"); check(s, "it doesn't grow without end", "#A.db.log==300")
 

@@ -12,7 +12,7 @@ S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons, food a
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.9", author = "boyaloxer", tablet = true,
+	version = "0.10", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
@@ -24,10 +24,10 @@ local app = WoWMobile:RegisterApp({
 		S.StartGate(app)
 		S.StartOpen(app)
 		local bar = { { screen = "main", label = "Services", glyph = "grid" } } -- only those who can offer something get one at the bottom
-		if S.IsWarlock() and not S.standDown then bar[2] = { screen = "drive", label = "Offer", glyph = "coin" } end
+		if S.IsWarlock() and not S.standDown then bar[2] = { screen = "drive", label = "Offer", mark = AT .. "icons\\summons_mark", marks = true } end
 		if S.IsMage() then
-			if not S.standDown then bar[2] = { screen = "deliver", label = "Deliver", glyph = "bag" } end
-			bar[#bar + 1] = { screen = "gate", label = "Portals", glyph = "circle" }
+			if not S.standDown then bar[2] = { screen = "deliver", label = "Deliver", mark = AT .. "icons\\food_mark", marks = true } end
+			bar[#bar + 1] = { screen = "gate", label = "Portals", mark = AT .. "icons\\portals_mark", marks = true }
 		end
 		if bar[2] then app:SetTabs(bar) end
 		app:RegisterEvent("PLAYER_ENTERING_WORLD", function(login) if login then S.FreshLogin() end end)
