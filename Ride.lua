@@ -60,6 +60,8 @@ function S.Unreached(key)
 	if r and not r.over and r.key == key and r.stage == "asking" then over(r.name .. " can't be reached. Try somebody else.") end
 	S.JobLost(key)
 	S.OrderUnreached(key)
+	S.GateUnreached(key)
+	S.CallUnreached(key)
 	S.Changed()
 end
 -- the cheapest open one first; those who can't right now at the end
@@ -195,7 +197,6 @@ function S.RideTrade(t)
 end
 function S.TickRide()
 	for k, d in pairs(S.offers) do if GetTime() - d.at > KEEP then S.offers[k] = nil end end
-	for k, w in pairs(S.whispered) do if GetTime() - w.at > 10 then S.whispered[k] = nil end end
 	local r = S.ride
 	if not r or r.over then return end
 	local t = now()

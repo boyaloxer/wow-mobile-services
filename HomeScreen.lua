@@ -5,11 +5,11 @@ local _, S = ...
 local app, UI = S.app, WoWMobile.UI
 local AT = "Interface\\AddOns\\WoWMobile_Services\\icons\\"
 
--- screen: its page. Without one it isn't made yet, and stands under the others. word(): what is going on there, or nil
+-- alone: it doesn't need the player's Wuber to be off. screen: its page. Without one it isn't made yet, and stands under the others. word(): what is going on there, or nil
 local SERVICES = {
 	{ id = "summons", name = "Summons", screen = "summons", word = function() local r = S.ride return r and not r.over and S.RideWord(r) end },
 	{ id = "food", name = "Food and water", screen = "food", word = function() local o = S.order return o and not o.over and (o.stage == "waiting" and "Asking" or "On the way") end },
-	{ id = "portals", name = "Portals" },
+	{ id = "portals", name = "Portals", screen = "portals", alone = true, word = function() return S.GateOn() and S.GateWord(S.gate) end },
 	{ id = "enchanting", name = "Enchanting" },
 	{ id = "crafting", name = "Crafting" },
 	{ id = "lockpicking", name = "Lockpicking" },
@@ -26,7 +26,7 @@ local ACROSS, ICON, HIGH = 3, 60, 104
 local function grid(scroll, wide, made)
 	local g, n = CreateFrame("Frame", nil, scroll.body), 0
 	for _, s in ipairs(SERVICES) do
-		if (s.screen ~= nil) == made then
+		if (s.screen ~= nil) == made and (s.alone or not S.standDown) then
 			local cell = CreateFrame("Button", nil, g)
 			cell:SetSize(wide / ACROSS, HIGH)
 			cell:SetPoint("TOPLEFT", g, "TOPLEFT", n % ACROSS * wide / ACROSS, -math.floor(n / ACROSS) * HIGH)
@@ -64,6 +64,7 @@ app:AddScreen("main", {
 			local why = UI.Text(notice, S.USE_THAT, { size = 14, width = wide - 32, lines = 5 })
 			why:SetPoint("TOPLEFT", notice, "TOPLEFT", 16, -46)
 			notice:SetHeight(46 + why:GetStringHeight() + 18)
+			ready = scroll:Add(grid(scroll, wide, true), 10)
 		else
 			ready = scroll:Add(grid(scroll, wide, true), 10)
 			scroll:Heading("Not ready yet")

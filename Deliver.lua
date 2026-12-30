@@ -19,9 +19,11 @@ local function fresh()
 	for _, j in ipairs(S.tasks) do if j.stage == "new" then n = n + 1 end end
 	return n
 end
+-- orders and portals that wait for an answer
+function S.MageBadge() app:SetBadge(fresh() + S.NewCalls()) end
 local function save()
 	app.charDB.tasks = S.tasks
-	if S.IsMage() then app:SetBadge(fresh()) end
+	if S.IsMage() then S.MageBadge() end
 	S.Changed()
 end
 local function remove(j, why)
@@ -192,5 +194,5 @@ function S.StartDeliver(app)
 	if S.standDown or not S.IsMage() then return end
 	for _, j in ipairs(app.charDB.tasks or {}) do if time() - j.at < LONGEST then S.tasks[#S.tasks + 1] = j end end
 	S.delivering = app.charDB.delivering or false
-	app:SetBadge(fresh())
+	S.MageBadge()
 end

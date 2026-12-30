@@ -1,38 +1,55 @@
 -- Copyright (C) 2026 boyaloxer
 -- SPDX-License-Identifier: GPL-2.0-only
--- Services: players who do something for others. Summons from warlocks, food and water from mages.
+-- Services: players who do something for others. Summons from warlocks, food, water and portals from mages.
 --   Wire.lua: every message that is spoken with other players' Wuber. Channel.lua: the hidden channel they meet on.
 --   Ride.lua: being summoned. Drive.lua: summoning others.
---   Food.lua: ordering food and water. Deliver.lua: bringing it. HomeScreen.lua, Screens.lua, FoodScreens.lua: what you see. Log.lua: what happened.
+--   Food.lua: ordering food and water. Deliver.lua: bringing it. Portal.lua: getting a portal. PortalOpen.lua: opening one for others.
+--   PortalWire.lua: every message spoken with players' Hitchhiker and Muber. Link.lua: the hidden channels of those two.
+--   HomeScreen.lua, Screens.lua, FoodScreens.lua, PortalScreens.lua: what you see. Log.lua: what happened.
 local _, S = ...
 local AT = "Interface\\AddOns\\WoWMobile_Services\\"
 S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons, food and water. To use this app instead, turn Wuber off in the game's addon list and reload."
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.8", author = "boyaloxer", tablet = true,
+	version = "0.9", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
+		S.StartPortalWire(app)
 		S.StartRide(app)
 		S.StartDrive(app)
 		S.StartFood(app)
 		S.StartDeliver(app)
-		if S.standDown then return end
-		local offer = S.IsWarlock() and "drive" or S.IsMage() and "deliver" -- only they get a bar at the bottom
-		if offer then app:SetTabs({ { screen = "main", label = "Services", glyph = "grid" }, { screen = offer, label = "Offer", glyph = "coin" } }) end
-		S.StartChannel(app)
-		app:UsePrefix(S.PREFIX, S.Heard)
-		app:RegisterEvent("GROUP_ROSTER_UPDATE", function() S.RideGroup() S.DriveGroup() S.Changed() end)
+		S.StartGate(app)
+		S.StartOpen(app)
+		local bar = { { screen = "main", label = "Services", glyph = "grid" } } -- only those who can offer something get one at the bottom
+		if S.IsWarlock() and not S.standDown then bar[2] = { screen = "drive", label = "Offer", glyph = "coin" } end
+		if S.IsMage() then
+			if not S.standDown then bar[2] = { screen = "deliver", label = "Deliver", glyph = "bag" } end
+			bar[#bar + 1] = { screen = "gate", label = "Portals", glyph = "circle" }
+		end
+		if bar[2] then app:SetTabs(bar) end
 		app:RegisterEvent("PLAYER_ENTERING_WORLD", function(login) if login then S.FreshLogin() end end)
 		app:RegisterEvent("TRADE_ACCEPT_UPDATE", S.TradeSeen)
 		app:RegisterEvent("TRADE_SHOW", function() S.trade = nil end)
 		app:RegisterEvent("UI_INFO_MESSAGE", function(_, text) if S.Read(text) == rawget(_G, "ERR_TRADE_COMPLETE") then S.TradeDone() end end)
-		app:Every(1, function() S.TickChannel() S.TickRide() S.TickDrive() S.TickFood() S.TickDeliver() S.Changed() end)
+		app:Every(1, function()
+			if not S.standDown then S.TickChannel() S.TickRide() S.TickDrive() S.TickFood() S.TickDeliver() end
+			S.TickPortals()
+			S.Changed()
+		end)
+		if S.standDown then return end -- Wuber doesn't do portals, so those stay
+		S.StartChannel(app)
+		app:UsePrefix(S.PREFIX, S.Heard)
+		app:RegisterEvent("GROUP_ROSTER_UPDATE", function() S.RideGroup() S.DriveGroup() S.Changed() end)
 	end,
 	onOpen = function() S.open = true if not S.standDown then S.TickChannel() end end,
 	onClose = function() S.open, S.closed = false, GetTime() end,
-	onStop = function() if not S.standDown then S.StopDrive() S.StopDelivering() S.LeaveChannel() end end,
+	onStop = function()
+		S.StopOpening() S.LeaveLinks()
+		if not S.standDown then S.StopDrive() S.StopDelivering() S.LeaveChannel() end
+	end,
 })
 S.app = app
 
@@ -133,13 +150,14 @@ function S.TradeDone()
 	S.trade = nil
 	if not t then return end
 	S.Log("traded with", t.key, "| got", t.got, "| gave", t.gave)
-	S.RideTrade(t) S.DriveTrade(t) S.OrderTrade(t) S.TaskTrade(t)
+	S.RideTrade(t) S.DriveTrade(t) S.OrderTrade(t) S.TaskTrade(t) S.GateTrade(t) S.CallTrade(t)
 end
 
--- the one line at the top of the phone: a summon goes before an order
+-- the one line at the top of the phone: a summon goes before a portal, and that before an order
 function S.ShowLive()
 	local r, o = S.ride, S.order
 	if r and not r.over then app:SetLive({ left = "Summon", right = S.RideWord(r), screen = "summons" })
+	elseif S.GateOn() then app:SetLive({ left = "Portal", right = S.GateWord(S.gate), screen = "portals" })
 	elseif o and not o.over then app:SetLive({ left = "Food", right = o.stage == "waiting" and "Asking" or "On the way", screen = "food" })
 	else app:ClearLive() end
 end
@@ -149,4 +167,6 @@ function S.Changed()
 	if S.RedrawDrive then S.RedrawDrive() end
 	if S.RedrawFood then S.RedrawFood() end
 	if S.RedrawDeliver then S.RedrawDeliver() end
+	if S.RedrawPortals then S.RedrawPortals() end
+	if S.RedrawGate then S.RedrawGate() end
 end

@@ -225,7 +225,7 @@ function S.TickDrive()
 	if due and GetTime() >= due then due = nil S.SayOffer(true) else S.SayOffer() end
 end
 -- a new login is a new evening; a /reload goes on
-function S.FreshLogin() S.StopDrive() S.StopDelivering() end
+function S.FreshLogin() S.StopDrive() S.StopDelivering() S.StopOpening() end
 function S.StartDrive(app)
 	said, sig, due, prices, answered, stars = -1000, nil, nil, {}, {}, {}
 	S.jobs, S.driving = {}, false

@@ -28,7 +28,7 @@ s = new(open_="food"); s.do(M + "S.PlaceOrder(S.mages['mia frost']) food('a')");
 s = new(open_="food"); s.do(M + "S.PlaceOrder(S.mages['mia frost']) X.filters.CHAT_MSG_SYSTEM(nil,nil,\"No player named 'Mia Frost' is currently playing.\")"); check(s, "a mage who isn't there", "S.order.over and not S.mages['mia frost']")
 s = new(open_="food"); s.do(M + "hear('E~1~e1~0~A~0~0~5000~1413~0','Mia Frost','CHANNEL')"); check(s, "a mage who stops is gone", "not S.mages['mia frost'] and S.mages['ned ice']"); s.do("SIM.go(152)"); check(s, "and one nobody hears of", "not next(S.mages)")
 s = new(open_="food"); s.do("hear('E~1~e1','X Y') hear('E~1~e1~1~A~x~0~0~1','X Y') hear('O~1','X Y') hear('O~1~o~e1~abc','X Y') hear('O~1~zz~e1~abcdef','X Y') hear('O~1~o~e1~abcdef~1413~99999x9','X Y') hear('O~1~m~e1~abcdef~r~1~1','X Y') SIM.go(1)"); check(s, "rubbish does no harm", "not next(S.mages) and #out('O')==0")
-s = new("X.loaded.Wuber=true X.class='MAGE' "); s.do("mage('Mia Frost',5000) S.StartDelivering() SIM.go(30)"); check(s, "with Wuber on nothing of it runs", "not next(S.mages) and not S.delivering and #out()==0 and A.tabs==nil")
+s = new("X.loaded.Wuber=true X.class='MAGE' "); s.do("mage('Mia Frost',5000) S.StartDelivering() SIM.go(30)"); check(s, "with Wuber on nothing of it runs", "not next(S.mages) and not S.delivering and #out()==0 and #A.tabs==2 and A.tabs[2].screen=='gate'")
 
 # bringing it
 C = "X.class='MAGE' X.spells={[5504]=true,[10138]=true,[587]=true} X.bags={[8077]=45,[5349]=5} "; GO = "S.StartDelivering() SIM.go(6) "

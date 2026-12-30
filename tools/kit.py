@@ -1,6 +1,6 @@
 # Copyright (C) 2026 boyaloxer
 # SPDX-License-Identifier: GPL-2.0-only
-"""What test.py and test_food.py share: the phone's simulated WoW with a world for this app in it.
+"""What the three tests share: the phone's simulated WoW with a world for this app in it.
 It needs the phone's repository (wow-mobile) beside this one, or its place in WOWMOBILE."""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -11,6 +11,7 @@ from sim import Sim
 sim.PLACES["WoWMobile_Services"] = ROOT
 OUT = sys.argv[1] if len(sys.argv) > 1 else None; done = [0]
 def check(s, what, code="true"):
+    if os.environ.get("GOON") and (not s.lua.eval(code) or s.errors()): return print("FAILED:", what, "|", code, s.errors()) # all failures in one go
     assert s.lua.eval(code), f"FAILED: {what}   ({code})\nride: {s.lua.eval('S.ride and S.ride.stage')} {s.lua.eval('S.ride and S.ride.text')}\nout: {s.lua.eval('X.dump()')}\n" + "\n".join(s.errors())
     assert not s.errors(), f"FAILED: {what}: Lua errors\n" + "\n".join(s.errors())
     done[0] += 1; print("ok  ", what)
