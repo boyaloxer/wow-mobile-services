@@ -1,0 +1,206 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
+-- Being summoned: who offers it, the request, and how it goes. The player accepts the invite and the summon in the game's own windows, and
+-- pays in the game's own trade window. S.ride, kept over a /reload:
+--   { id, key, name, addr, place, price, stage, at, heard }  stage: asking, accepted, line, invited, group, summoning, arrived, then over = true
+local _, S = ...
+local app = S.app
+local KEEP, AWAY = 600, 1800      -- an offer nobody repeated; a player no whisper reaches
+local AGAIN, SILENT, LOST = 8, 40, 150 -- ask once more; no answer; nothing more from who said yes
+local REMEMBER, FEW = 86400, 6    -- warlocks of the last day are asked by whisper when the app opens, a few of them
+S.offers = {}
+local away = {}
+
+local function now() return time() end
+local function tell(title, text) app:Notify({ title = title, text = text, screen = "main" }) end
+local LIVE = { asking = "Asking", accepted = "Accepted", line = "In line", invited = "Invited", group = "In the group", summoning = "Summoning", arrived = "Pay" }
+local function save()
+	local r = S.ride
+	app.charDB.ride = r and not r.over and r or nil
+	if r and not r.over then app:SetLive({ left = "Summon", right = LIVE[r.stage], screen = "main" }) else app:ClearLive() end
+	S.Changed()
+end
+local function over(text, good)
+	local r = S.ride
+	if not r then return end
+	r.over, r.text, r.good = true, text, good
+	save()
+end
+local ORDER = { asking = 1, accepted = 2, line = 2, invited = 3, group = 4, summoning = 5, arrived = 6 }
+local function stage(s)
+	S.ride.stage = s
+	save()
+end
+
+---------------------------------------------------------------------------
+-- Offers
+---------------------------------------------------------------------------
+function S.OnOffer(sender, key, o, channel)
+	if channel == "WHISPER" then away[key] = nil end
+	if away[key] and GetTime() - away[key] < AWAY then return end
+	local other = o.side ~= S.Side() and (o.side == "A" or o.side == "H")
+	if other or not o.price or o.price < S.LOWEST or o.place == "" then S.offers[key] = nil return S.Changed() end
+	o.key, o.name, o.addr, o.at = key, S.Name(sender), sender, GetTime()
+	S.offers[key] = o
+	app.db.known = app.db.known or {}
+	app.db.known[sender] = { at = now(), side = S.Side() }
+	if S.ride and S.ride.key == key then S.ride.heard = now() end
+	S.Changed()
+end
+function S.OnOfferGone(key) S.offers[key] = nil S.Changed() end
+function S.Unreached(key)
+	away[key], S.offers[key] = GetTime(), nil
+	local r = S.ride
+	if r and not r.over and r.key == key and r.stage == "asking" then over(r.name .. " can't be reached. Try somebody else.") end
+	S.JobLost(key)
+	S.Changed()
+end
+-- the cheapest open one first; those who can't right now at the end
+function S.Offers(filter)
+	local o = {}
+	for _, d in pairs(S.offers) do
+		if d.state ~= "paused" and (not filter or d.place:lower():find(filter:lower(), 1, true)) then o[#o + 1] = d end
+	end
+	local function free(d) return d.state == "open" and d.seats ~= 0 end
+	table.sort(o, function(a, b)
+		if free(a) ~= free(b) then return free(a) end
+		if a.price ~= b.price then return a.price < b.price end
+		return a.key < b.key
+	end)
+	return o
+end
+-- on the channel: warlocks met lately may not be heard there (the realms split it), but whispers reach them
+function S.JoinedChannel()
+	if S.open and not S.driving then
+		local list = {}
+		for name, k in pairs(app.db.known or {}) do
+			if now() - k.at > REMEMBER then app.db.known[name] = nil
+			elseif k.side == S.Side() and not S.offers[S.Key(name)] and not away[S.Key(name)] then list[#list + 1] = name end
+		end
+		table.sort(list, function(a, b) return app.db.known[a].at > app.db.known[b].at end)
+		for i = 1, math.min(FEW, #list) do S.Whisper(list[i], "Q", 0) end
+	end
+	S.SayOffer(true)
+end
+
+---------------------------------------------------------------------------
+-- The ride
+---------------------------------------------------------------------------
+function S.RideOn() return S.ride ~= nil and not S.ride.over end
+-- -> nil, or why this one can't be asked now
+function S.WhyNoRide(d)
+	if S.standDown then return "Wuber is on and does this already. To use Services, turn it off in the game's addon list and reload." end
+	if S.RideOn() then return "You already have a summon on the way." end
+	if S.driving then return "You're summoning others. Stop that first." end
+	if IsInGroup() and not S.UnitOf(d.key) then return "Leave your group first: the warlock has to invite you." end
+	if not S.offers[d.key] then return "This offer is gone." end
+	if d.state ~= "open" or d.seats == 0 then return "They're busy right now." end
+end
+local function ask(r) S.Whisper(r.addr, "R", r.id, r.place, r.price, 0) end
+function S.AskRide(d)
+	local why = S.WhyNoRide(d)
+	if why then return app:Alert({ title = "Not now", text = why }) end
+	S.ride = { id = S.NewId(), key = d.key, name = d.name, addr = d.addr, place = d.place, price = d.price, stage = "asking", at = now(), heard = now() }
+	ask(S.ride)
+	save()
+end
+function S.CancelRide()
+	local r = S.ride
+	if not r or r.over then return end
+	S.Whisper(r.addr, "C", r.id)
+	over("Cancelled.")
+end
+-- the player says it is all done
+function S.EndRide() if S.RideOn() then S.ride.stars = 0 over("Done. Have a good trip.", true) end end
+function S.ForgetRide() S.ride = nil save() end
+function S.RateRide(n)
+	local r = S.ride
+	if not r or r.stars ~= 0 then return end
+	r.stars = n
+	S.Whisper(r.addr, "T", r.id, n)
+	S.Changed()
+end
+
+local function mine(key, id)
+	local r = S.ride
+	if r and not r.over and r.key == key and r.id == id then r.heard = now() return r end
+end
+function S.OnYes(sender, key, id, price)
+	local r = mine(key, id)
+	if not r then return S.Whisper(sender, "C", id) end -- we gave up on it: they needn't come for us
+	if price and price < r.price then r.price = price end -- never more than what was agreed
+	if ORDER[r.stage] > 1 then return save() end
+	stage(S.UnitOf(key) and "group" or "accepted")
+	tell(r.name .. " will summon you", "An invite is on its way. Accept it.")
+end
+local NO = { busy = "is busy right now.", full = "has too many waiting.", closed = "has stopped for now.", blocked = "doesn't summon you.", price = "asks more by now. Look at the list again.",
+	group = "couldn't invite you: you're in a group.", hold = "says: try again in a moment." }
+function S.OnNo(key, id, why)
+	local r = mine(key, id)
+	if not r or ORDER[r.stage] >= 5 or why == "closed" and ORDER[r.stage] >= 3 then return end
+	over(r.name .. " " .. (NO[why] or "can't summon you now."))
+	tell("No summon", r.text)
+end
+function S.OnLine(key, id, n)
+	local r = mine(key, id)
+	if not r or not n or ORDER[r.stage] > 2 then return end
+	r.line = n
+	stage("line")
+end
+function S.OnStage(key, id, s, payee)
+	local r = mine(key, id)
+	if not r then return end
+	if payee and payee ~= "" and s ~= "gift" then r.payee = payee end
+	if s == "gift" then r.price = 0 return save() end
+	if s == "failed" then
+		if ORDER[r.stage] < 6 then r.failed = true stage(S.UnitOf(key) and "group" or "accepted") end
+		return
+	end
+	if s == "paid" or s == "done" then
+		-- paid before the summon: that isn't the end of it
+		if s == "paid" and ORDER[r.stage] < 5 then r.paid = true return save() end
+		return S.EndRide()
+	end
+	s = s == "portal" and "summoning" or s
+	if not ORDER[s] or ORDER[s] <= ORDER[r.stage] then return end
+	if s == "arrived" and (r.paid or r.price == 0) then return S.EndRide() end
+	stage(s)
+	if s == "summoning" then r.failed = nil tell("Your summon is ready", "Accept it in the game's window.")
+	elseif s == "arrived" then tell("You're there", ("Trade %s to %s."):format(S.Money(r.price), r.payee or r.name)) end
+end
+function S.RideGroup()
+	local r = S.ride
+	if not r or r.over then return end
+	if S.UnitOf(r.key) then
+		if ORDER[r.stage] > 1 and ORDER[r.stage] < 4 then stage("group") end
+	elseif ORDER[r.stage] == 4 or ORDER[r.stage] == 5 then
+		S.Whisper(r.addr, "C", r.id)
+		over("You're no longer in the group.")
+	end
+end
+function S.RideTrade(t)
+	local r = S.ride
+	if not r or r.over or t.gave < r.price or r.price == 0 then return end
+	if t.key ~= r.key and t.key ~= (r.payee and S.Key(r.payee)) then return end
+	r.paid = true
+	if ORDER[r.stage] == 6 then S.EndRide() else save() end
+end
+function S.TickRide()
+	for k, d in pairs(S.offers) do if GetTime() - d.at > KEEP then S.offers[k] = nil end end
+	for k, w in pairs(S.whispered) do if GetTime() - w.at > 10 then S.whispered[k] = nil end end
+	local r = S.ride
+	if not r or r.over then return end
+	local t = now()
+	if r.stage == "asking" then
+		if t - r.at > SILENT then S.Whisper(r.addr, "C", r.id) return over(r.name .. " didn't answer. Try somebody else.") end
+		if t - r.at >= AGAIN and not r.again then r.again = true ask(r) end
+	elseif ORDER[r.stage] < 4 and t - r.heard > LOST then
+		S.Whisper(r.addr, "C", r.id)
+		over("Nothing more came from " .. r.name .. ".")
+	end
+end
+function S.StartRide(app)
+	S.offers, S.ride, away = {}, nil, {}
+	local r = app.charDB.ride
+	if r and now() - r.heard < 600 and not S.standDown then S.ride = r save() else app.charDB.ride = nil end
+end

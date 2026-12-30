@@ -1,0 +1,16 @@
+## Interface: 16001
+## Title: WoW Mobile: Services
+## Notes: Find a warlock who summons you, or summon others for a fare.
+## Author: boyaloxer
+## Version: 0.1
+## X-License: GPL-2.0-only
+## X-Copyright: (C) 2026 boyaloxer
+## Dependencies: WoWMobile
+## IconTexture: Interface\AddOns\WoWMobile_Services\icon
+
+App.lua
+Wire.lua
+Channel.lua
+Ride.lua
+Drive.lua
+Screens.lua

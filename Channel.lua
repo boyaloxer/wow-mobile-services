@@ -1,0 +1,97 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
+-- The hidden channel: joined while Services is open or you summon others, and left two minutes later. Offers are said there; a question at
+-- most once in five minutes, because every warlock answers it. All else goes by whisper.
+local _, S = ...
+local app = S.app
+local STAY, SETTLE, TAKES, RETRY = 120, 15, 4, 600 -- after the last use; after a login, so the game's own channels get their numbers first; a join takes; all refused
+local MOST = 17 -- the game allows 20 channels, and the player may want some
+local ASK, ASK_FIRST = 300, 6
+local at, asked, tried, last -- which name we are on, when we asked, when we tried to join it, when it was last of use
+local born
+
+local function indexOf(name)
+	local id = GetChannelName(name)
+	return type(id) == "number" and id > 0 and id or nil
+end
+local function room()
+	local n = select("#", GetChannelList()) / 3 -- number, name and whether it is off, for each
+	return n < MOST
+end
+function S.ChannelIndex() return at and tried and S.on and indexOf(S.ChannelName(at)) or nil end
+function S.Say(text)
+	local i = S.ChannelIndex()
+	return i and app:SendRaw(S.PREFIX, text, "CHANNEL", i) or false
+end
+function S.HearsOthers() return S.heardOthers ~= nil and GetTime() - S.heardOthers < 180 and S.ChannelIndex() ~= nil end
+
+local function drop()
+	local name = at and S.ChannelName(at)
+	if name and indexOf(name) and LeaveChannelByName then LeaveChannelByName(name) end
+	S.on, tried = false, nil
+end
+function S.LeaveChannel() drop() at = nil end
+-- the game says no to a name (full, a password, a ban): the next one
+local function onward()
+	drop()
+	at = (at or 0) + 1
+	if not S.ChannelName(at) then at, S.barred = nil, GetTime() + RETRY end
+end
+
+function S.TickChannel()
+	local t = GetTime()
+	if S.open or S.driving or S.ride and not S.ride.over then last = t end
+	if not last or t - last > STAY then
+		if S.on or tried then S.LeaveChannel() end
+		return
+	end
+	if S.on then
+		if not indexOf(S.ChannelName(at)) then S.on, tried = false, nil -- the player left it, or a loading screen did
+		elseif S.open and not S.driving and not next(S.offers) and t - S.on > ASK_FIRST and (not asked or t - asked > ASK) then
+			asked = t
+			S.Say(S.Pack("Q", 0))
+		end
+		return
+	end
+	if t - born < SETTLE or S.barred and t < S.barred then return end
+	if not tried then
+		at = at or 1
+		local join = JoinTemporaryChannel or JoinChannelByName
+		if not S.ChannelName(at) or not join or not room() then return end
+		tried = t
+		join(S.ChannelName(at))
+	elseif t - tried >= 1 and indexOf(S.ChannelName(at)) then S.on = t S.JoinedChannel()
+	elseif t - tried > TAKES then onward() end
+end
+
+function S.StartChannel(app)
+	at, asked, tried, last, born, S.on, S.barred, S.heardOthers = nil, nil, nil, nil, GetTime(), false, nil, nil
+	app:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, _, _, _, _, _, name)
+		kind, name = S.Read(kind), S.Read(name)
+		local ours = at and S.ChannelName(at)
+		if not (ours and type(name) == "string" and name:lower():find(ours:lower(), 1, true)) then return end
+		if kind == "NOT_ALLOWED_IN_CHANNEL" or kind == "BANNED" or kind == "WRONG_PASSWORD" then onward() end
+	end)
+end
+
+local add = rawget(_G, "ChatFrame_AddMessageEventFilter")
+if add then
+	-- joining and leaving it isn't news for the chat window
+	add("CHAT_MSG_CHANNEL_NOTICE", function(_, _, _, _, _, _, _, _, _, _, name)
+		name = S.Read(name)
+		return type(name) == "string" and S.on ~= nil and name:find("Wuber", 1, true) ~= nil
+	end)
+	-- a whisper the player never wrote got to nobody: that player is offline, or on another kind of realm
+	add("CHAT_MSG_SYSTEM", function(_, _, text)
+		text = S.Read(text)
+		local form = rawget(_G, "ERR_CHAT_PLAYER_NOT_FOUND_S")
+		if not (form and type(text) == "string") then return false end
+		for key, w in pairs(S.whispered) do
+			if GetTime() - w.at < 10 and (text == form:format(w.name) or text == form:format(S.Name(w.name))) then
+				S.Unreached(key)
+				return true
+			end
+		end
+		return false
+	end)
+end

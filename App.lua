@@ -1,0 +1,121 @@
+-- Copyright (C) 2026 boyaloxer
+-- SPDX-License-Identifier: GPL-2.0-only
+-- Services: players who do something for others. Summons for now; food and water are next.
+--   Wire.lua: every message that is spoken with other players' Wuber. Channel.lua: the hidden channel they meet on.
+--   Ride.lua: being summoned. Drive.lua: summoning others. Screens.lua: what you see.
+local _, S = ...
+local AT = "Interface\\AddOns\\WoWMobile_Services\\"
+S.LOWEST = 5000 -- 50 silver: nobody on the network takes less, and cheaper offers are shown to nobody
+
+S.app = WoWMobile:RegisterApp({
+	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
+	version = "0.1", author = "boyaloxer", tablet = true,
+	onInit = function(app)
+		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
+		S.StartRide(app)
+		S.StartDrive(app)
+		if S.standDown then return end
+		S.StartChannel(app)
+		app:UsePrefix(S.PREFIX, S.Heard)
+		app:RegisterEvent("GROUP_ROSTER_UPDATE", function() S.RideGroup() S.DriveGroup() S.Changed() end)
+		app:RegisterEvent("PLAYER_ENTERING_WORLD", function(login) if login then S.FreshLogin() end end)
+		app:RegisterEvent("TRADE_ACCEPT_UPDATE", S.TradeSeen)
+		app:RegisterEvent("TRADE_SHOW", function() S.trade = nil end)
+		app:RegisterEvent("UI_INFO_MESSAGE", function(_, text) if S.Read(text) == rawget(_G, "ERR_TRADE_COMPLETE") then S.TradeDone() end end)
+		app:Every(1, function() S.TickChannel() S.TickRide() S.TickDrive() S.Changed() end)
+	end,
+	onOpen = function() S.open = true if not S.standDown then S.TickChannel() end end,
+	onClose = function() S.open, S.closed = false, GetTime() end,
+	onStop = function() if not S.standDown then S.StopDrive() S.LeaveChannel() end end,
+})
+
+function S.Loaded(name)
+	local f = C_AddOns and C_AddOns.IsAddOnLoaded or rawget(_G, "IsAddOnLoaded")
+	return f ~= nil and f(name) and true or false
+end
+-- The game hides some values from addons at times. Those are nothing to us.
+function S.Read(v)
+	local hidden = rawget(_G, "issecretvalue")
+	if hidden and hidden(v) then return nil end
+	return v
+end
+-- A function of the game that may not be there, or may refuse: its first result, readable, or nil
+function S.Try(f, ...)
+	if not f then return nil end
+	local ok, v = pcall(f, ...)
+	if ok then return S.Read(v) end
+end
+
+-- Players have two names, and the game writes them as "Ana Bell", "Ana-Bell" and "Ana Bell-TheirRealm7". -> "Ana Bell"
+function S.Name(name)
+	local both = name:match("^(%S+ %S+)%-.+$")
+	if both then return both end
+	if name:find(" ", 1, true) then return name end
+	local base, tail = name:match("^(.+)%-([^%-]+)$")
+	if not base then return name end
+	if tail:find("%d") then return S.Name(base) end -- a realm
+	return base .. " " .. tail
+end
+function S.Key(name) return S.Name(name):lower() end
+function S.UnitFull(unit)
+	local first, last = UnitName(unit)
+	first, last = S.Read(first), S.Read(last)
+	if not first or first == "" then return nil end
+	return last and last ~= "" and first .. " " .. last or first
+end
+-- the unit in our party with this key, or nil
+function S.UnitOf(key)
+	for i = 1, 4 do
+		local n = S.Try(UnitExists, "party" .. i) and S.UnitFull("party" .. i)
+		if n and S.Key(n) == key then return "party" .. i end
+	end
+end
+
+function S.Money(copper)
+	if copper <= 0 then return "Free" end
+	local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
+	local o = {}
+	if g > 0 then o[#o + 1] = g .. "g" end
+	if s > 0 then o[#o + 1] = s .. "s" end
+	if c > 0 then o[#o + 1] = c .. "c" end
+	return table.concat(o, " ")
+end
+-- "1g 50s", "80s", "2" (gold) -> copper, or nil
+function S.ReadMoney(text)
+	text = text:lower():gsub("%s", "")
+	if text:match("^%d+$") then return #text < 5 and tonumber(text) * 10000 or nil end
+	local sum, rest = 0, text:gsub("(%d+)([gs])", "")
+	if rest ~= "" or text == "" or #text > 8 then return nil end
+	for n, u in text:gmatch("(%d+)([gs])") do sum = sum + tonumber(n) * (u == "g" and 10000 or 100) end
+	return sum
+end
+
+-- Where we stand: the map's number, the place on it (0 to 1), and the zone's name
+function S.Place()
+	if not C_Map then return nil end
+	local id = S.Try(C_Map.GetBestMapForUnit, "player")
+	local m = id and S.Try(C_Map.GetMapInfo, id)
+	if not m then return nil end
+	local p = S.Try(C_Map.GetPlayerMapPosition, id, "player")
+	local x, y
+	if p and p.GetXY then x, y = p:GetXY() x, y = S.Read(x), S.Read(y) end
+	return id, x, y, m.name
+end
+
+-- Gold that changes hands in the game's trade window. The player trades; we only look.
+function S.TradeSeen()
+	local who = S.UnitFull("NPC")
+	if not who then return end
+	S.trade = { key = S.Key(who), got = tonumber(S.Try(GetTargetTradeMoney)) or 0, gave = tonumber(S.Try(GetPlayerTradeMoney)) or 0 }
+end
+function S.TradeDone()
+	local t = S.trade
+	S.trade = nil
+	if not t then return end
+	S.RideTrade(t) S.DriveTrade(t)
+end
+
+function S.Changed()
+	if S.Redraw then S.Redraw() end
+	if S.RedrawDrive then S.RedrawDrive() end
+end
