@@ -123,7 +123,6 @@ app:AddScreen("drive", {
 			body.price:ClearFocus()
 		end }), 8)
 		body.price = price
-		local low = scroll:Paragraph("Players who use Wuber don't see offers under 50 silver. Wuber leaves them out.")
 		local head = scroll:Heading("Passengers")
 		local empty = scroll:Paragraph(" ")
 		local group = scroll:Add(UI.Group(scroll.body), 8)
@@ -148,7 +147,6 @@ app:AddScreen("drive", {
 				row:SetShown(j ~= nil)
 				if j then row:Set({ title = j.name, sub = STEP[j.stage][1], value = j.paid and "Paid" or S.Money(j.price) }) end
 			end
-			low:SetShown(S.Price() < S.WUBER_LOWEST)
 			empty:SetText(S.driving and "Nobody has asked yet." or "Turn on the switch, and players can ask you.")
 			empty:SetShown(#S.jobs == 0)
 			group:Layout()

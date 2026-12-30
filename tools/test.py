@@ -48,7 +48,7 @@ s = new(open_=None); s.do("A.db.known={['Bea Dark']={at=time()-100,side='A'},['O
 
 # the log
 s = new(); s.do(RIDE + "local f=C_ChatInfo.SendAddonMessage C_ChatInfo.SendAddonMessage=function(...) f(...) return 9 end S.AskRide(S.offers['bea dark']) hear('N~1~'..S.ride.id..'~busy','Bea Dark') SIM.go(1) all=table.concat(A.db.log,'\\n')")
-check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.5',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
+check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.6',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
 s.do("SIM.press('Close') SIM.go(.3) A:Open('main') SIM.go(1) SIM.press('Log') SIM.go(1)"); check(s, "and has a page", "A:CurrentScreen()=='log'"); shot(s, "11-log")
 s.do("for i=1,400 do S.Log('line',i) end"); check(s, "it doesn't grow without end", "#A.db.log==300")
 
@@ -80,6 +80,6 @@ s = new("X.class='WARLOCK' WoWMobileDB.phone.style='classic' ", "main"); check(s
 # cheap and free
 s = new(); s.do(RIDE + "offer('Cheap One','Tanaris',10) offer('Kind One','Tanaris',0) SIM.go(1)"); check(s, "cheap and free offers are shown, first", "S.Offers()[1].name=='Kind One' and S.Offers()[2].name=='Cheap One' and SIM.find('Free')"); s.do("SIM.press('Kind One') SIM.go(.5)"); check(s, "free: nothing about paying", "SIM.find('Kind One summons you for free. They invite you to their group.')"); shot(s, "15-free")
 s.do("SIM.press('Ask') hear('A~1~'..S.ride.id..'~0~5','Kind One') group('Kind One') SIM.go(1) hear('S~1~'..S.ride.id..'~arrived','Kind One') SIM.go(1)"); check(s, "and it's over on arrival", "S.ride.over and S.ride.good")
-s = new(W, "drive"); s.do(ON + "S.SetPrice(0) SIM.go(6) hear('R~1~abcdef~The Barrens~0~0','Ana Bell') SIM.go(1)"); check(s, "a warlock may summon for free, and is told who won't see it", "#S.jobs==1 and SIM.find(\"Players who use Wuber don't see offers under 50 silver. Wuber leaves them out.\")"); shot(s, "16-free-offer")
+s = new(W, "drive"); s.do(ON + "S.SetPrice(0) SIM.go(6) hear('R~1~abcdef~The Barrens~0~0','Ana Bell') SIM.go(1)"); check(s, "a warlock may summon for free", "#S.jobs==1"); shot(s, "16-free-offer")
 s.do("S.AcceptJob(S.jobs[1]) group('Ana Bell') SIM.go(1) S.JobStage(S.jobs[1],'arrived') SIM.go(1)"); check(s, "no gold to wait for", "#S.jobs==0")
 print(done[0], "checks")
