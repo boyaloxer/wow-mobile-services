@@ -18,6 +18,7 @@ local SERVICES = {
 	{ id = "buffs", name = "Buffs" },
 	{ id = "carries", name = "Carries" },
 	{ id = "bounties", name = "Bounties" },
+	{ id = "companion", name = "Companion" },
 }
 local ACROSS, ICON, HIGH = 3, 60, 104
 

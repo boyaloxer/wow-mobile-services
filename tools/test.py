@@ -48,7 +48,7 @@ s = new(open_=None); s.do("A.db.known={['Bea Dark']={at=time()-100,side='A'},['O
 
 # the log
 s = new(); s.do(RIDE + "local f=C_ChatInfo.SendAddonMessage C_ChatInfo.SendAddonMessage=function(...) f(...) return 9 end S.AskRide(S.offers['bea dark']) hear('N~1~'..S.ride.id..'~busy','Bea Dark') SIM.go(1) all=table.concat(A.db.log,'\\n')")
-check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.6',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
+check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.7',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
 s.do("SIM.press('Close') SIM.go(.3) A:Open('main') SIM.go(1) SIM.press('Log') SIM.go(1)"); check(s, "and has a page", "A:CurrentScreen()=='log'"); shot(s, "11-log")
 s.do("for i=1,400 do S.Log('line',i) end"); check(s, "it doesn't grow without end", "#A.db.log==300")
 
@@ -72,7 +72,7 @@ s = new(W, "drive"); s.do(ON + "X.lead=false group('Friend') SIM.go(6)"); check(
 s = new(W, "drive"); s.do(ON + ASK + "S.AcceptJob(S.jobs[1]) SIM.go(2)"); s2 = s.reload(); check(s2, "a /reload keeps the passengers", "S.driving and #S.jobs==1 and S.jobs[1].stage=='invited'"); s2.extra = s.extra; s3 = s2.reload(login=True); check(s3, "a new login doesn't go on offering", "not S.driving")
 s = new(W, "drive"); s.do(ON + "P.SetEnabled(A,false) SIM.go(3)"); check(s, "switched off: it says goodbye and leaves the channel", "not X.joined.WuberRideA and last('X')"); s.do("n=#out()" + " " + ASK + "SIM.go(130)"); check(s, "and nothing at all happens after", "#out()==n and #S.jobs==0")
 # the first page
-s = new(open_="main"); check(s, "the first page: every service, and nothing is asked of anybody", "SIM.find('Summons') and SIM.find('Carries') and SIM.find('Not ready yet') and #out()==0"); shot(s, "12-home")
+s = new(open_="main"); check(s, "the first page: every service, and nothing is asked of anybody", "SIM.find('Summons') and SIM.find('Carries') and SIM.find('Companion') and SIM.find('Not ready yet') and #out()==0"); shot(s, "12-home")
 s.do("SIM.press('Carries') SIM.go(.5)"); check(s, "one that isn't made says so", "SIM.find(\"This one isn't ready yet. It comes in a later version.\") and A:CurrentScreen()=='main'"); s.do("SIM.press('OK') SIM.go(.5) SIM.press('Food and water') SIM.go(1)"); check(s, "food opens", "A:CurrentScreen()=='food'")
 s.do("A:Back() SIM.go(1) SIM.press('Summons') SIM.go(1)"); check(s, "back, and to summons", "A:CurrentScreen()=='summons'")
 s.do(RIDE + "S.AskRide(S.offers['bea dark']) SIM.go(.5) A:Back() SIM.go(1)"); check(s, "what is on its way shows under its icon", "A:CurrentScreen()=='main' and SIM.find(S.RideWord(S.ride))"); shot(s, "13-home-busy")

@@ -10,7 +10,7 @@ S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons, food a
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.6", author = "boyaloxer", tablet = true,
+	version = "0.7", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
