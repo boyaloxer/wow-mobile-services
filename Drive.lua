@@ -69,7 +69,7 @@ function S.OnQuestion(sender, key, channel)
 end
 function S.SetDriving(on)
 	if on then
-		if S.standDown then return app:Alert({ title = "Use Wuber", text = S.USE_THAT }) end
+		if S.standDown then return app:Alert({ title = "Wuber is on", text = S.USE_THAT }) end
 		if not S.IsWarlock() then return end
 		if S.RideOn() then return app:Alert({ title = "Not now", text = "You have a summon on the way yourself." }) end
 		S.driving, app.charDB.driving, sig = true, true, nil

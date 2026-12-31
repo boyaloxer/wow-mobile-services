@@ -61,7 +61,7 @@ local function later(scroll, wide)
 			icon:SetApp({ icon = AT .. s.id, mark = AT .. s.id .. "_mark", marks = true })
 			icon:SetAlpha(.45)
 			UI.Text(cell, s.name, { size = 12, weight = "medium", width = wide / ACROSS - 2, justify = "CENTER", color = "sub" }):SetPoint("TOP", icon, "BOTTOM", 0, -6)
-			cell:SetScript("OnClick", function() app:Alert({ title = s.name, text = "This one isn't ready yet. It comes in a later version.", buttons = { { "OK", primary = true } } }) end)
+			cell:SetScript("OnClick", function() app:Alert({ title = s.name, text = "Coming soon, in a later version.", buttons = { { "OK", primary = true } } }) end)
 			n = n + 1
 		end
 	end
@@ -77,18 +77,11 @@ app:AddScreen("main", {
 		local scroll = UI.Scroll(body)
 		local ready
 		if S.standDown then
-			local notice = scroll:Add(CreateFrame("Frame", nil, scroll.body), 10)
-			notice:SetSize(wide, 146)
-			UI.Box(notice, 20, "surface")
-			local title = UI.Text(notice, "Use Wuber", { size = 20, weight = "bold", width = wide - 32 })
-			title:SetPoint("TOPLEFT", notice, "TOPLEFT", 16, -16)
-			local why = UI.Text(notice, S.USE_THAT, { size = 14, width = wide - 32, lines = 5 })
-			why:SetPoint("TOPLEFT", notice, "TOPLEFT", 16, -46)
-			notice:SetHeight(46 + why:GetStringHeight() + 18)
+			scroll:Add(UI.Warning(scroll.body, wide, { title = "Summons, food and water are paused", text = S.USE_THAT, button = "Turn Wuber off and reload", onClick = S.TurnOff }), 10)
 			ready = scroll:Add(made(scroll), 14)
 		else
 			ready = scroll:Add(made(scroll), 10)
-			scroll:Heading("Not ready yet")
+			scroll:Heading("Coming soon")
 			scroll:Add(later(scroll, wide), 12)
 		end
 		function S.RedrawHome(opening) -- opening: the page isn't on the screen yet

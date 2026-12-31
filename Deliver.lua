@@ -63,7 +63,7 @@ function S.OnWhoCooks(side)
 	if S.delivering and side == S.Side() and not due and GetTime() - said >= ANSWER_GAP then due = GetTime() + .5 + math.random() * 3.5 end
 end
 function S.StartDelivering()
-	if S.standDown then return app:Alert({ title = "Use Wuber", text = S.USE_THAT }) end
+	if S.standDown then return app:Alert({ title = "Wuber is on", text = S.USE_THAT }) end
 	if not S.IsMage() then return end
 	if S.CanMake("water") + S.CanMake("food") == 0 and S.Stock("water") + S.Stock("food") < S.STACK then
 		return app:Alert({ title = "Nothing to bring", text = "You can't conjure food or water yet." })

@@ -2,7 +2,7 @@
 
 Players who do something for others, and how to ask them. An app for [WoW Mobile](https://github.com/boyaloxer/wow-mobile), in World of Warcraft: Forever.
 Summons from warlocks, and food, water and portals from mages. The first page also shows the services that are planned: enchanting, crafting, lockpicking,
-tanking, healing, buffs, carries, bounties and companion (somebody to play with). They are marked as not ready yet.
+tanking, healing, buffs, carries, bounties and companion (somebody to play with). They are marked as coming soon.
 
 **Not tried with other players yet.** It passes its tests in a simulated game; the first real summon, delivery and portal are still to come.
 

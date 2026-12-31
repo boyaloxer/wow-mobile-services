@@ -8,11 +8,11 @@
 --   HomeScreen.lua, Screens.lua, FoodScreens.lua, PortalScreens.lua: what you see. Log.lua: what happened.
 local _, S = ...
 local AT = "Interface\\AddOns\\WoWMobile_Services\\"
-S.USE_THAT = "Your addon Wuber is turned on, so use that one for summons, food and water. To use this app instead, turn Wuber off in the game's addon list and reload."
+S.USE_THAT = "Your addon Wuber is on, and it does the same. With both working, players would be asked twice, so this app leaves that to Wuber until it is off."
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.11", author = "boyaloxer", tablet = true,
+	version = "0.12", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
@@ -30,6 +30,12 @@ local app = WoWMobile:RegisterApp({
 			bar[#bar + 1] = { screen = "gate", label = "Portals", mark = AT .. "icons\\portals_mark", marks = true }
 		end
 		if bar[2] then app:SetTabs(bar) end
+		function S.TurnOff() -- the button of the notice
+			if InCombatLockdown() then return app:Alert({ title = "You're in a fight", text = "Press it again when it's over." }) end
+			local off = C_AddOns and C_AddOns.DisableAddOn or rawget(_G, "DisableAddOn")
+			if off then off("Wuber") end
+			if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
+		end
 		app:RegisterEvent("PLAYER_ENTERING_WORLD", function(login) if login then S.FreshLogin() end end)
 		app:RegisterEvent("TRADE_ACCEPT_UPDATE", S.TradeSeen)
 		app:RegisterEvent("TRADE_SHOW", function() S.trade = nil end)
