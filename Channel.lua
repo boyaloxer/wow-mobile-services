@@ -27,9 +27,23 @@ function S.Say(text)
 end
 function S.HearsOthers() return S.heardOthers ~= nil and GetTime() - S.heardOthers < 180 and S.ChannelIndex() ~= nil end
 
+-- in a fight the game lets no addon leave a channel: then it happens after it
+local later = {}
+function S.Leave(name)
+	if not name or not indexOf(name) or not LeaveChannelByName then return end
+	if S.Try(rawget(_G, "InCombatLockdown")) then later[name] = true else LeaveChannelByName(name) end
+end
+local function leaveNow()
+	if not next(later) or S.Try(rawget(_G, "InCombatLockdown")) then return end
+	for name in pairs(later) do
+		later[name] = nil
+		local again = tried and at and S.ChannelName(at) == name -- joined anew meanwhile
+		for _, l in pairs(S.links or {}) do again = again or l.tried and l.at and l.names[l.at] == name end
+		if not again then S.Leave(name) end
+	end
+end
 local function drop()
-	local name = at and S.ChannelName(at)
-	if name and indexOf(name) and LeaveChannelByName then LeaveChannelByName(name) end
+	S.Leave(at and S.ChannelName(at))
 	S.on, tried = false, nil
 end
 function S.LeaveChannel() drop() at = nil end
@@ -43,6 +57,7 @@ end
 
 function S.TickChannel()
 	local t = GetTime()
+	leaveNow()
 	if S.open or S.driving or S.delivering or S.ride and not S.ride.over or S.OrderOn() then last = t end
 	if not last or t - last > STAY then
 		if S.on or tried then S.Log("left the channel") S.LeaveChannel() end
@@ -56,7 +71,7 @@ function S.TickChannel()
 		end
 		return
 	end
-	if t - born < SETTLE or S.barred and t < S.barred then return end
+	if t - born < SETTLE or S.barred and t < S.barred or S.Try(rawget(_G, "InCombatLockdown")) then return end
 	if not tried then
 		at = at or 1
 		local join = JoinTemporaryChannel or JoinChannelByName

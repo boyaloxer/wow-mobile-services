@@ -12,6 +12,7 @@ check(s, "nothing is joined or sent while nobody uses it", "#X.tab==0 and #out()
 s = new(); check(s, "open: the alliance's channel, and it says it is looking", "X.tab[1]=='WuberRideA' and #X.tab==1 and S.on and SIM.find('Nobody offers a summon yet')"); shot(s, "1-empty")
 s.do("SIM.go(8)"); check(s, "when nobody is heard it asks once", "#out('Q','CHANNEL')==1 and last('Q')[2]=='Q~1~0' and last('Q')[4]==5"); s.do("SIM.go(200)"); check(s, "and not again soon", "#out('Q')==1")
 s.do("P.Phone.GoHome(true) SIM.go(60)"); check(s, "it stays a little after closing", "X.joined.WuberRideA"); s.do("SIM.go(70)"); check(s, "then leaves", "not X.joined.WuberRideA and X.left==1")
+f = new(); f.do("P.Phone.Show(true) P.Phone.OpenApp('services') SIM.go(20) A:Open('summons') SIM.go(5) P.Phone.GoHome(true) SIM.go(60)"); check(f, "joined, and then a fight", "X.joined.WuberRideA"); f.do("SIM.combat=true SIM.go(80)"); check(f, "in a fight it isn't left: the game doesn't allow it", "X.joined.WuberRideA and X.left==0"); f.do("SIM.combat=false SIM.go(8)"); check(f, "but right after it", "not X.joined.WuberRideA and X.left==1")
 s = new("SIM.faction='Horde' "); check(s, "the horde has its own", "X.tab[1]=='WuberRideH'")
 s = new("X.shut.WuberRideA=true "); s.do("SIM.go(6)"); check(s, "one that lets nobody in: the next", "X.tab[2]=='WuberLiftA' and S.on"); s.do("SIM.fire('CHAT_MSG_CHANNEL_NOTICE','NOT_ALLOWED_IN_CHANNEL','','','5. WuberLiftA','','',0,5,'WuberLiftA') SIM.go(4)"); check(s, "also when the game says no afterwards", "X.tab[3]=='WuberRoadA' and S.on")
 s = new("for _,w in ipairs({'Ride','Lift','Road','Trip','Fare','Route'}) do X.shut['Wuber'..w..'A']=true end "); s.do("SIM.go(60)"); check(s, "all shut: it says so and rests", "#X.tab==6 and not S.on and SIM.find(\"The channel didn't let us in. Trying again later.\")")
@@ -48,7 +49,7 @@ s = new(open_=None); s.do("A.db.known={['Bea Dark']={at=time()-100,side='A'},['O
 
 # the log
 s = new(); s.do(RIDE + "local f=C_ChatInfo.SendAddonMessage C_ChatInfo.SendAddonMessage=function(...) f(...) return 9 end S.AskRide(S.offers['bea dark']) hear('N~1~'..S.ride.id..'~busy','Bea Dark') SIM.go(1) all=table.concat(A.db.log,'\\n')")
-check(s, "the log tells the whole story", "not SIM.find('ATTENTION') and all:find('started: Services 0.13',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
+check(s, "the log tells the whole story", "not SIM.find('ATTENTION') and all:find('started: Services 0.14',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
 s.do("SIM.press('Close') SIM.go(.3) A:Open('main') SIM.go(1) SIM.click(A.screens.main.corner) SIM.go(1)"); check(s, "and has a page", "A:CurrentScreen()=='log'"); shot(s, "11-log")
 s.do("for i=1,400 do S.Log('line',i) end"); check(s, "it doesn't grow without end", "#A.db.log==300")
 

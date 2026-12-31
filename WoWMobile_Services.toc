@@ -2,7 +2,7 @@
 ## Title: WoW Mobile: Services
 ## Notes: Summons from warlocks, food, water and portals from mages: ask for them, or give them for a fee.
 ## Author: boyaloxer
-## Version: 0.13
+## Version: 0.14
 ## X-License: GPL-2.0-only
 ## X-Copyright: (C) 2026 boyaloxer
 ## Dependencies: WoWMobile

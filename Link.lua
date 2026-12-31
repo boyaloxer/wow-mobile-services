@@ -112,8 +112,7 @@ end
 -- Joining and leaving
 ---------------------------------------------------------------------------
 local function drop(l)
-	local name = nameOf(l)
-	if name and indexOf(name) and LeaveChannelByName then LeaveChannelByName(name) end
+	S.Leave(nameOf(l))
 	l.on, l.tried, l.waiting, l.unheard, l.mute, l.held, l.members, l.membersAt, l.askedWho = nil, nil, nil, nil, false, {}, {}, nil, nil
 end
 local function onward(l)
