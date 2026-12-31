@@ -32,7 +32,7 @@ app:AddScreen("food", {
 		UI.Paint(line, "SetVertexColor", "line")
 		line:SetPoint("TOPLEFT", pick, "TOPLEFT", 66, -60)
 		line:SetPoint("TOPRIGHT", pick, "TOPRIGHT", -14, -60)
-		line:SetHeight(1)
+		if UI.Hair then UI.Hair(line) else line:SetHeight(1) end
 		for i, kind in ipairs(S.KINDS) do
 			local y = -30 - (i - 1) * 60
 			local name = UI.Text(pick, NAME[kind], { size = 16, weight = "medium" })

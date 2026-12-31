@@ -70,6 +70,7 @@ local function later(scroll, wide)
 end
 
 app:AddScreen("main", {
+	corner = { glyph = "list", open = "log" },
 	title = "Services",
 	build = function(body)
 		local wide = body:GetWidth() - 32
@@ -90,9 +91,6 @@ app:AddScreen("main", {
 			scroll:Heading("Not ready yet")
 			scroll:Add(later(scroll, wide), 12)
 		end
-		local more = scroll:Add(UI.Group(scroll.body), 14)
-		more:Row({ glyph = "list", title = "Log", chevron = true, onClick = function() app:Open("log") end })
-		more:Layout()
 		function S.RedrawHome(opening) -- opening: the page isn't on the screen yet
 			if not ready or not opening and not body:IsVisible() then return end
 			for _, r in ipairs(ready.rows) do

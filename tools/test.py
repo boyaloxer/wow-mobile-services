@@ -17,7 +17,7 @@ s = new("X.shut.WuberRideA=true "); s.do("SIM.go(6)"); check(s, "one that lets n
 s = new("for _,w in ipairs({'Ride','Lift','Road','Trip','Fare','Route'}) do X.shut['Wuber'..w..'A']=true end "); s.do("SIM.go(60)"); check(s, "all shut: it says so and rests", "#X.tab==6 and not S.on and SIM.find(\"The channel didn't let us in. Trying again later.\")")
 s = new("X.others=17 "); check(s, "no channel is taken when the player has nearly all", "#X.tab==0")
 s = new("X.loaded.Wuber=true X.class='WARLOCK' "); s.do("offer('Bea Dark','Tanaris',10000) hear('R~1~abcdef~The Barrens~10000~0','Ana Bell') S.SetDriving(true) SIM.go(20)"); check(s, "with Wuber on it stays off the network altogether", "#X.tab==0 and #out()==0 and not S.driving and not next(S.offers)")
-s = new("X.loaded.Wuber=true ", "main"); check(s, "and the page says to use that one, with nothing to look for", "SIM.find('Use Wuber') and SIM.find(S.USE_THAT) and SIM.find('Log') and not SIM.find('Looking for warlocks.')"); shot(s, "2-wuber")
+s = new("X.loaded.Wuber=true ", "main"); check(s, "and the page says to use that one, with nothing to look for", "SIM.find('Use Wuber') and SIM.find(S.USE_THAT) and A.screens.main.corner:IsVisible() and not SIM.find('Looking for warlocks.')"); shot(s, "2-wuber")
 s = new("X.others=17 "); s.do("SIM.go(20)"); check(s, "the log says why no channel was joined, once", "(function() local n=0 for _,l in ipairs(A.db.log) do if l:find('no channel joined') then n=n+1 end end return n==1 end)()")
 
 # being summoned
@@ -48,8 +48,8 @@ s = new(open_=None); s.do("A.db.known={['Bea Dark']={at=time()-100,side='A'},['O
 
 # the log
 s = new(); s.do(RIDE + "local f=C_ChatInfo.SendAddonMessage C_ChatInfo.SendAddonMessage=function(...) f(...) return 9 end S.AskRide(S.offers['bea dark']) hear('N~1~'..S.ride.id..'~busy','Bea Dark') SIM.go(1) all=table.concat(A.db.log,'\\n')")
-check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.10',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
-s.do("SIM.press('Close') SIM.go(.3) A:Open('main') SIM.go(1) SIM.press('Log') SIM.go(1)"); check(s, "and has a page", "A:CurrentScreen()=='log'"); shot(s, "11-log")
+check(s, "the log tells the whole story", "not SIM.find('Use Wuber') and all:find('started: Services 0.11',1,true) and all:find('joined WuberRideA',1,true) and all:find('offer from Bea Dark: Tanaris 1g 50s open',1,true) and all:find('to Bea Dark: R~1~',1,true) and all:find('refused a message: 9',1,true) and all:find('from Bea Dark: N~1~',1,true) and all:find('ride over: Bea Dark is busy',1,true)")
+s.do("SIM.press('Close') SIM.go(.3) A:Open('main') SIM.go(1) SIM.click(A.screens.main.corner) SIM.go(1)"); check(s, "and has a page", "A:CurrentScreen()=='log'"); shot(s, "11-log")
 s.do("for i=1,400 do S.Log('line',i) end"); check(s, "it doesn't grow without end", "#A.db.log==300")
 
 # summoning others
