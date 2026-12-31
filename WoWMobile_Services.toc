@@ -7,6 +7,7 @@
 ## X-Copyright: (C) 2026 boyaloxer
 ## Dependencies: WoWMobile
 ## IconTexture: Interface\AddOns\WoWMobile_Services\icon
+## Group: WoWMobile
 
 App.lua
 Log.lua
