@@ -49,9 +49,10 @@ app:AddScreen("food", {
 		end
 
 		local empty = scroll:Add(UI.Empty(scroll.body, wide, S.PIC.mage), 10)
-		local group = scroll:Add(UI.Group(scroll.body), 14)
+		local flat = scroll:Heading("One fee, whether 1 stack or " .. S.MOST)
+		local group = scroll:Add(UI.Group(scroll.body), 8)
 		local rows = {}
-		scroll:Note("The fee is for the whole order.\nWorks with players who use Wuber.\nNot made by its author.")
+		scroll:Note("Works with players who use Wuber.\nNot made by its author.")
 
 		function S.RedrawFood(opening)
 			if not opening and not body:IsVisible() then return end
@@ -90,6 +91,7 @@ app:AddScreen("food", {
 			else empty:Say("Looking for mages") end
 			empty:SetShown(not on and #list == 0)
 			group:SetShown(#list > 0)
+			flat:SetShown(#list > 0)
 			group:Layout()
 			scroll:Layout()
 		end
