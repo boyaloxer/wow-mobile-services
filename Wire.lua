@@ -17,6 +17,7 @@
 --   S  id, invited/summoning/portal/arrived/paid/done/failed/gift, whom to pay
 --   C  id                                                         never mind
 --   T  id, 1 to 5 stars
+--   K  up to eight names of warlocks who summon, from anybody we whispered with
 -- Food and water, "e1" being the version of this part:
 --   E  e1, on (1/0), faction, water and food in the bags (or r: ready), fee, map, title 0-6, best ranks as two digits, ranks of water and
 --      of food that are ready, as bits. A mage's offer, on the channel. The last three may be missing.
@@ -79,7 +80,7 @@ function S.PackOffer(o)
 		"", "", o.waiting, o.hears and 1 or 0, (S.Try(GetRealmName) or ""):gsub("[^%w ]", ""):sub(1, 32), 1)
 end
 local function readOffer(f)
-	return { place = words(f[1], 40), map = int(f[2]), price = int(f[5]), state = STATE[f[7]] and f[7] or "paused", seats = int(f[9], 40), side = f[10], waiting = int(f[13], 40) or 0 }
+	return { place = words(f[1], 40), map = int(f[2]), price = int(f[5]), state = STATE[f[7]] and f[7] or "paused", seats = int(f[9], 40), side = f[10], waiting = int(f[13], 40) or 0, on = int(f[27], 400) }
 end
 
 function S.PackStock(o)
@@ -139,6 +140,7 @@ function S.Heard(text, sender, channel)
 	if channel == "CHANNEL" then S.heardOthers = GetTime() end
 	if kind == "D" then return S.OnOffer(sender, key, readOffer(f), channel) end
 	if kind == "X" then return S.OnOfferGone(key) end
+	if kind == "Q" and channel == "CHANNEL" and (f[8] or "") == "" then S.OthersAsked() end -- (one with an id is answered to them alone)
 	if kind == "Q" then return S.OnQuestion(sender, key, channel) end
 	if kind == "E" then
 		if f[1] ~= "e1" then return end
@@ -149,6 +151,7 @@ function S.Heard(text, sender, channel)
 	if channel ~= "WHISPER" then return end
 	if not text:find("^O~1~[wm]~") then S.Log("from", sender .. ":", (words(text, 120))) end
 	if kind == "O" then return heardFood(sender, key, f) end
+	if kind == "K" then return S.OnNames(f) end
 	local id = f[1]
 	if not id or not id:match("^%a%a%a%a%a%a$") then return end
 	if kind == "R" then S.OnRequest(sender, key, id, words(f[2], 40), int(f[3]), f[9] == "g")

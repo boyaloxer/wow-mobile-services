@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: GPL-2.0-only
 -- Services: players who do something for others. Summons from warlocks, food, water and portals from mages.
 --   Wire.lua: every message that is spoken with other players' Wuber. Channel.lua: the hidden channel they meet on.
---   Ride.lua: being summoned. Drive.lua: summoning others.
+--   Asking.lua: finding who summons where. Ride.lua: being summoned. Drive.lua: summoning others.
 --   Food.lua: ordering food and water. Deliver.lua: bringing it. Portal.lua: getting a portal. PortalOpen.lua: opening one for others.
 --   PortalWire.lua: every message spoken with players' Hitchhiker and Muber. Link.lua: the hidden channels of those two.
 --   Flow.lua: what they share: telling the player, paying, requests to the player, and what came in.
@@ -13,7 +13,7 @@ S.USE_THAT = "Your addon Wuber is on, and it does the same. With both working, p
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.18", author = "boyaloxer", tablet = true,
+	version = "0.19", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
@@ -37,13 +37,13 @@ local app = WoWMobile:RegisterApp({
 			if off then off("Wuber") end
 			if C_UI and C_UI.Reload then C_UI.Reload() else ReloadUI() end
 		end
-		app:RegisterEvent("PLAYER_ENTERING_WORLD", function(login) if login then S.FreshLogin() end end)
+		app:RegisterEvent("PLAYER_ENTERING_WORLD", function(login, reload) if login then S.FreshLogin() elseif reload and not S.standDown then S.Reloaded() end end)
 		app:RegisterEvent("TRADE_ACCEPT_UPDATE", S.TradeSeen)
 		app:RegisterEvent("TRADE_SHOW", function() S.trade, S.trading = nil, true S.Changed() end)
 		app:RegisterEvent("TRADE_CLOSED", function() S.trading = nil S.Changed() end)
 		app:RegisterEvent("UI_INFO_MESSAGE", function(_, text) if S.Read(text) == rawget(_G, "ERR_TRADE_COMPLETE") then S.TradeDone() end end)
 		app:Every(1, function()
-			if not S.standDown then S.TickChannel() S.TickRide() S.TickDrive() S.TickFood() S.TickDeliver() end
+			if not S.standDown then S.TickChannel() S.TickAsking() S.TickRide() S.TickDrive() S.TickFood() S.TickDeliver() end
 			S.TickPortals()
 			S.TickFlow()
 			S.Changed()

@@ -5,9 +5,9 @@
 --   { id, key, name, addr, place, price, stage, at, heard }  stage: asking, accepted, line, invited, group, summoning, arrived, then over = true
 local _, S = ...
 local app = S.app
-local KEEP, AWAY = 600, 1800      -- an offer nobody repeated; a player no whisper reaches
+local KEEP, AWAY = 660, 1800      -- an offer nobody repeated; a player no whisper reaches
 local AGAIN, SILENT, LOST = 8, 40, 150 -- ask once more; no answer; nothing more from who said yes
-local REMEMBER, FEW = 86400, 6    -- warlocks of the last day are asked by whisper when the app opens, a few of them
+local FRESH = 300                 -- offers this new are still there after a /reload
 S.offers = {}
 local away = {}
 
@@ -50,11 +50,11 @@ function S.OnOffer(sender, key, o, channel)
 	if S.IsAway(key) then return end
 	local other = o.side ~= S.Side() and (o.side == "A" or o.side == "H")
 	if other or not o.price or o.place == "" then S.offers[key] = nil return S.Changed() end
-	o.key, o.name, o.addr, o.at = key, S.Name(sender), sender, GetTime()
-	if not S.offers[key] then S.Log("offer from", o.name .. ":", o.place, S.Money(o.price), o.state, channel == "WHISPER" and "by whisper" or "") end
+	o.key, o.name, o.addr, o.at, o.time = key, S.Name(sender), sender, GetTime(), now()
+	if not S.offers[key] then S.Log("offer from", o.name .. ":", o.place, S.Money(o.price), o.state, channel == "WHISPER" and "by whisper" or "", channel == "WHISPER" and o.on and "speaks on " .. (S.ChannelName(o.on) or o.on) or "") end
 	S.offers[key] = o
 	app.db.known = app.db.known or {}
-	app.db.known[sender] = { at = now(), side = S.Side() }
+	app.db.known[sender] = { at = now(), side = S.Side(), place = o.place }
 	if S.ride and S.ride.key == key then S.ride.heard = now() end
 	S.Changed()
 end
@@ -72,10 +72,13 @@ function S.Unreached(key)
 	S.Changed()
 end
 -- the cheapest open one first; those who can't right now at the end
+-- -> the list, and how many more would be on it but have paused
 function S.Offers(filter)
-	local o = {}
+	local o, paused = {}, 0
 	for _, d in pairs(S.offers) do
-		if d.state ~= "paused" and (not filter or d.place:lower():find(filter:lower(), 1, true)) then o[#o + 1] = d end
+		if not filter or S.Goes(d.place, filter) then
+			if d.state == "paused" then paused = paused + 1 else o[#o + 1] = d end
+		end
 	end
 	local function free(d) return d.state == "open" and d.seats ~= 0 end
 	table.sort(o, function(a, b)
@@ -83,19 +86,10 @@ function S.Offers(filter)
 		if a.price ~= b.price then return a.price < b.price end
 		return a.key < b.key
 	end)
-	return o
+	return o, paused
 end
--- on the channel: warlocks met lately may not be heard there (the realms split it), but whispers reach them
 function S.JoinedChannel()
-	if S.open and not S.driving then
-		local list = {}
-		for name, k in pairs(app.db.known or {}) do
-			if now() - k.at > REMEMBER then app.db.known[name] = nil
-			elseif k.side == S.Side() and not S.offers[S.Key(name)] and not away[S.Key(name)] then list[#list + 1] = name end
-		end
-		table.sort(list, function(a, b) return app.db.known[a].at > app.db.known[b].at end)
-		for i = 1, math.min(FEW, #list) do S.Whisper(list[i], "Q", 0) end
-	end
+	S.AskFirst()
 	S.SayOffer(true)
 	S.SayStock(true)
 end
@@ -257,6 +251,12 @@ function S.TickRide()
 end
 function S.StartRide(app)
 	S.offers, S.ride, away = {}, nil, {}
+	for key, o in pairs(app.charDB.offers or {}) do
+		local age = now() - (o.time or 0)
+		if age >= 0 and age < FRESH then o.at = GetTime() - age S.offers[key] = o end
+	end
+	app.charDB.offers = S.offers -- (the game writes it down at a /reload)
+	S.StartAsking()
 	local r = app.charDB.ride
 	if r and now() - r.heard < 600 and not S.standDown then S.ride = r save() else app.charDB.ride = nil end
 end

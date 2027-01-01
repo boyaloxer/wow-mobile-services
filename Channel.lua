@@ -1,14 +1,18 @@
 -- Copyright (C) 2026 boyaloxer
 -- SPDX-License-Identifier: GPL-2.0-only
--- The hidden channel: joined while Services is open or you summon others, and left two minutes later. Offers are said there; a question at
--- most once in five minutes, because every warlock answers it. All else goes by whisper.
+-- The hidden channel: joined while Services is open or you summon others, and left two minutes later. Offers are said there. A warlock says
+-- hers only once in five minutes by herself, so who looks for a summon asks when they come in; and then seldom, because all of them answer.
 local _, S = ...
 local app = S.app
-local STAY, SETTLE, TAKES, RETRY = 120, 15, 4, 600 -- after the last use; after a login, so the game's own channels get their numbers first; a join takes; all refused
+local STAY, SETTLE, SETTLED, TAKES, RETRY = 120, 15, 2, 4, 600 -- after the last use; after a login, so the game's own channels get their numbers first; after a /reload they have them; a join takes; all refused
 local MOST = 17 -- the game allows 20 channels, and the player may want some
-local ASK, ASK_FIRST = 300, 6
+local ASK, ASK_FIRST, ASK_GAP = 300, 2, 60 -- while the page stays open; after joining; from one question to the next at least
 local at, asked, tried, last -- which name we are on, when we asked, when we tried to join it, when it was last of use
-local born
+local born, settle
+function S.Reloaded() settle = SETTLED end
+-- somebody else asked all of them: that answer is for us as well
+function S.OthersAsked() asked = GetTime() end
+function S.JustAsked() return asked ~= nil and GetTime() - asked < 10 end
 
 local function indexOf(name)
 	local id = GetChannelName(name)
@@ -65,13 +69,13 @@ function S.TickChannel()
 	end
 	if S.on then
 		if not indexOf(S.ChannelName(at)) then S.on, tried = false, nil -- the player left it, or a loading screen did
-		elseif S.open and app:CurrentScreen() == "summons" and not S.driving and not next(S.offers) and t - S.on > ASK_FIRST and (not asked or t - asked > ASK) then
+		elseif S.Looking() and t - S.on >= ASK_FIRST and (not asked or t - asked > (asked < S.on and ASK_GAP or ASK)) then
 			asked = t
 			S.Say(S.Pack("Q", 0))
 		end
 		return
 	end
-	if t - born < SETTLE or S.barred and t < S.barred or S.Try(rawget(_G, "InCombatLockdown")) then return end
+	if t - born < settle or S.barred and t < S.barred or S.Try(rawget(_G, "InCombatLockdown")) then return end
 	if not tried then
 		at = at or 1
 		local join = JoinTemporaryChannel or JoinChannelByName
@@ -87,7 +91,7 @@ function S.TickChannel()
 end
 
 function S.StartChannel(app)
-	at, asked, tried, last, born, S.on, S.barred, S.heardOthers, S.crowded = nil, nil, nil, nil, GetTime(), false, nil, nil, nil
+	at, asked, tried, last, born, settle, S.on, S.barred, S.heardOthers, S.crowded = nil, nil, nil, nil, GetTime(), SETTLE, false, nil, nil, nil
 	app:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE", function(kind, _, _, _, _, _, _, _, name)
 		kind, name = S.Read(kind), S.Read(name)
 		local ours = at and S.ChannelName(at)

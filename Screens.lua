@@ -194,7 +194,10 @@ app:AddScreen("summons", {
 			area:SetHeight(body:GetHeight() - (free and 56 or 0))
 			card:Say(r, r and { picture = S.PIC.warlock, class = "Warlock", title = r.place, who = r.name, price = S.Money(r.price), step = STEPAT[r.stage], text = doing(r), button = r.over and "Close" or r.stage == "arrived" and "I've paid" or "Cancel", main = not r.over and r.stage == "arrived" and not S.trading and { "Pay " .. S.Money(r.price), S.PayRide } or nil })
 			if note then note:SetShown(free) end
-			local list = (r and not r.over) and {} or S.Offers(input:GetText() ~= "" and input:GetText() or nil)
+			local want = input:GetText():match("^%s*(.-)%s*$")
+			S.want = free and want ~= "" and want or nil
+			local list, paused = {}, 0
+			if free then list, paused = S.Offers(S.want) end
 			for i = 1, math.max(#list, #rows) do
 				local d, row = list[i], rows[i]
 				if not row then
@@ -215,7 +218,10 @@ app:AddScreen("summons", {
 					row.picture:SetAlpha(busy and .45 or 1)
 				end
 			end
-			if input:GetText() ~= "" then empty:Say("Nobody summons there", "Not right now. Offers appear here as they are heard.")
+			if S.want and S.Asking() then empty:Say("Asking around", "Warlocks who go there appear here as they answer.")
+			elseif S.want and paused > 0 then empty:Say("Nobody summons there right now", (paused == 1 and "One warlock is there but has paused." or ("%d warlocks are there but have paused."):format(paused)) .. " They appear here when they go on.")
+			elseif S.want then empty:Say("Nobody summons there", "Not right now. They appear here when somebody does.")
+			elseif S.on and S.Asking() then empty:Say("Asking around", "Offers appear here as warlocks answer.")
 			elseif S.on then empty:Say("Nobody offers a summon yet", "Offers appear here as they are heard.")
 			elseif S.barred then empty:Say("No way in", "The channel didn't let us in. Trying again later.")
 			else empty:Say("Looking for warlocks") end
