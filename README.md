@@ -20,7 +20,7 @@ Enchanting, crafting, lockpicking, tanking, healing, buffs, carries, bounties an
 
 ## Good to know
 
-- **Nobody is put first.** Offers are sorted by price. Any price goes, free too, except that some mages only hear portal offers from 30 silver.
+- **Nobody is put first.** Offers are sorted by price. Any price goes, even free. For portals, some mages only see offers of 30 silver or more.
 - **Nothing is written in chat.** Players find each other through hidden messages.
 - **What others get to see.** If you offer something: your zone and where in it you stand. If you ask for a summon: where you want to go. For a portal: the city you want, what you pay, and for some mages the place you're in.
   If you order food or water: your zone and level, and once a mage accepts, you both see where the other is until the order is over.
