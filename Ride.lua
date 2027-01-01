@@ -12,12 +12,21 @@ S.offers = {}
 local away = {}
 
 local function now() return time() end
-local function tell(title, text) app:Notify({ title = title, text = text, screen = "summons" }) end
-local LIVE = { asking = "Asking", accepted = "Accepted", line = "In line", invited = "Invited", group = "In the group", summoning = "Summoning", arrived = "Pay" }
-function S.RideWord(r) return LIVE[r.stage] end
+-- How it goes is told in one place, the phone: in a few words at its top, and on the page. A card comes only when there is something to press.
+local LIVE = { asking = "Confirming", accepted = "Invite incoming", line = "In line", invited = "Invite incoming", group = "Joined the group", summoning = "Summoning you", arrived = "Time to pay" }
+function S.RideWord(r)
+	if r.stage == "summoning" then return r.going and "On your way" or r.ready and "Summon ready" or r.declined and "Summon declined" or LIVE.summoning end
+	if r.stage == "line" and r.line then return ("Number %d in line"):format(r.line) end
+	return LIVE[r.stage]
+end
+function S.Paying(r) return r.payee and S.Name(r.payee) or r.name end
+local function seen() return app:IsOpen() and app:CurrentScreen() == "summons" end
+-- bad news while the page isn't on the screen
+local function tell(title, text) if not seen() then app:Notify({ title = title, text = text, screen = "summons" }) end end
 local function save()
 	local r = S.ride
 	app.charDB.ride = r and not r.over and r or nil
+	if app.KeepOpen then app:KeepOpen(S.RideOn()) end -- (there's a trade to click through)
 	S.ShowLive()
 	S.Changed()
 end
@@ -30,7 +39,8 @@ local function over(text, good)
 end
 local ORDER = { asking = 1, accepted = 2, line = 2, invited = 3, group = 4, summoning = 5, arrived = 6 }
 local function stage(s)
-	S.ride.stage = s
+	local r = S.ride
+	r.stage, r.ready, r.going, r.declined = s, nil, nil, nil
 	S.Log("ride now", s)
 	save()
 end
@@ -141,7 +151,6 @@ function S.OnYes(sender, key, id, price)
 	if price and price < r.price then r.price = price end -- never more than what was agreed
 	if ORDER[r.stage] > 1 then return save() end
 	stage(S.UnitOf(key) and "group" or "accepted")
-	tell(r.name .. " will summon you", "An invite is on its way. Accept it.")
 end
 local NO = { busy = "is busy right now.", full = "has too many waiting.", closed = "has stopped for now.", blocked = "doesn't summon you.", price = "asks more by now. Look at the list again.",
 	group = "couldn't invite you: you're in a group.", hold = "says: try again in a moment." }
@@ -175,20 +184,30 @@ function S.OnStage(key, id, s, payee)
 	if not ORDER[s] or ORDER[s] <= ORDER[r.stage] then return end
 	if s == "arrived" and (r.paid or r.price == 0) then return S.EndRide() end
 	stage(s)
-	if s == "summoning" then r.failed = nil tell("Your summon is ready", "Accept it when it comes up.")
-	elseif s == "arrived" then tell("You're there", ("Trade %s to %s."):format(S.Money(r.price), r.payee or r.name)) end
+	if s == "summoning" then r.failed = nil S.Changed()
+	elseif s == "arrived" and not seen() and app.Prompt then
+		app:Prompt({ picture = S.PIC.warlock, title = "You're in " .. r.place, text = ("Pay %s %s?"):format(S.Paying(r), S.Money(r.price)), yes = "Pay", no = "Later",
+			alive = function() return S.ride == r and not r.over and not S.trading end, pressed = function(yes) if yes then S.PayRide() end end })
+	end
 end
 -- what the game asks on the way, in our words
 local function left(s) s = S.Read(s) return type(s) == "number" and s > 0 and ("%d:%02d"):format(s / 60, s % 60) or "" end
+local function cost(r) return r.price == 0 and "It's free." or r.paid and "It's paid." or ("Cost is %s."):format(S.Money(r.price)) end
 function S.SummonAsked()
 	local r, info = S.ride, rawget(_G, "C_SummonInfo")
 	if not app.Prompt or not S.RideOn() or not info then return end
-	local who, where = S.Read(info.GetSummonConfirmSummoner()), S.Read(info.GetSummonConfirmAreaName())
+	local where = S.Read(info.GetSummonConfirmAreaName())
 	where = type(where) == "string" and where ~= "" and where or r.place
-	local up = app:Prompt({ which = "CONFIRM_SUMMON", picture = S.PIC.summon, title = "Summon to " .. where, note = function() return left(info.GetSummonConfirmTimeLeft()) end, text = function()
-		if UnitAffectingCombat("player") then return "You're in a fight. You can accept when it's over." end
-		return (type(who) == "string" and who ~= "" and S.Name(who) or r.name) .. " summons you. " .. (r.price == 0 and "It's free." or r.paid and "It's paid." or ("You pay %s when you're there."):format(S.Money(r.price)))
-	end })
+	local up = app:Prompt({ which = "CONFIRM_SUMMON", picture = S.PIC.summon, title = "Your summon is ready",
+		note = function() return left(info.GetSummonConfirmTimeLeft()) end,
+		text = function() return UnitAffectingCombat("player") and "You're in a fight. You can accept when it's over." or ("Go to %s now?"):format(where) end,
+		pressed = function(yes) r.going, r.declined = yes or nil, not yes or nil end,
+		gone = function() r.ready = nil save() end })
+	if up then
+		if ORDER[r.stage] < 5 then stage("summoning") end
+		r.ready, r.declined = true, nil
+		save()
+	end
 	S.Log("the game asks: summon", where, up and "shown" or "not shown")
 end
 function S.InviteAsked(name)
@@ -196,12 +215,23 @@ function S.InviteAsked(name)
 	if not app.Prompt or type(name) ~= "string" then return end
 	local key = S.Key(name)
 	local r, g = S.RideOn() and S.ride, S.GateOn() and S.gate
-	local text
-	if r and r.key == key then text = "They summon you to " .. r.place .. (r.price == 0 and ", for free." or ", for " .. S.Money(r.price) .. ".")
-	elseif g and (g.only == key or g.name and S.Key(g.name) == key) then text = "They open your portal to " .. S.CityName(g.city) .. "." end
-	if not text then return end -- somebody else's: that one is between you and them
-	local up = app:Prompt({ which = "PARTY_INVITE", picture = r and S.PIC.warlock or S.PIC.mage, title = "Join " .. S.Name(name), text = text, yes = "Join" })
-	S.Log("the game asks: invite from", S.Name(name), up and "shown" or "not shown")
+	local o
+	if r and r.key == key then
+		o = { text = ("%s is inviting you for the %s summon. %s Accept?"):format(r.name, r.place, cost(r)), picture = S.PIC.warlock, pressed = function(yes) if not yes then S.CancelRide() end end }
+	elseif g and (g.only == key or g.name and S.Key(g.name) == key) then
+		o = { text = ("%s is inviting you for the portal to %s. %s Accept?"):format(S.Name(name), S.CityName(g.city), cost({ price = g.fare or 0 })), picture = S.PIC.mage }
+	else return end -- somebody else's: that one is between you and them
+	o.which, o.title = "PARTY_INVITE", "Group invite"
+	S.Log("the game asks: invite from", S.Name(name), app:Prompt(o) and "shown" or "not shown")
+end
+-- Opens the trade with who gets the gold. The game lets no addon put gold in: that, and the last word, is the player's
+function S.PayRide()
+	local r = S.ride
+	if not S.RideOn() then return end
+	local unit, open = S.UnitOf(r.payee and S.Key(r.payee) or r.key), rawget(_G, "InitiateTrade")
+	if not unit or not open then return app:Alert({ title = "Open a trade with " .. S.Paying(r), text = ("They aren't in your group any more. Right-click them, choose Trade, and put in %s."):format(S.Money(r.price)) }) end
+	S.Log("opening the trade with", S.Paying(r))
+	open(unit)
 end
 function S.RideGroup()
 	local r = S.ride

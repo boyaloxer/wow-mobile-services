@@ -12,7 +12,7 @@ S.USE_THAT = "Your addon Wuber is on, and it does the same. With both working, p
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.16", author = "boyaloxer", tablet = true,
+	version = "0.17", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
@@ -38,7 +38,8 @@ local app = WoWMobile:RegisterApp({
 		end
 		app:RegisterEvent("PLAYER_ENTERING_WORLD", function(login) if login then S.FreshLogin() end end)
 		app:RegisterEvent("TRADE_ACCEPT_UPDATE", S.TradeSeen)
-		app:RegisterEvent("TRADE_SHOW", function() S.trade = nil end)
+		app:RegisterEvent("TRADE_SHOW", function() S.trade, S.trading = nil, true S.Changed() end)
+		app:RegisterEvent("TRADE_CLOSED", function() S.trading = nil S.Changed() end)
 		app:RegisterEvent("UI_INFO_MESSAGE", function(_, text) if S.Read(text) == rawget(_G, "ERR_TRADE_COMPLETE") then S.TradeDone() end end)
 		app:Every(1, function()
 			if not S.standDown then S.TickChannel() S.TickRide() S.TickDrive() S.TickFood() S.TickDeliver() end
@@ -165,7 +166,7 @@ end
 -- the one line at the top of the phone: a summon goes before a portal, and that before an order
 function S.ShowLive()
 	local r, o = S.ride, S.order
-	if r and not r.over then app:SetLive({ left = "Summon", right = S.RideWord(r), screen = "summons" })
+	if r and not r.over then app:SetLive({ left = S.RideWord(r), screen = "summons" })
 	elseif S.GateOn() then app:SetLive({ left = "Portal", right = S.GateWord(S.gate), screen = "portals" })
 	elseif o and not o.over then app:SetLive({ left = "Food", right = o.stage == "waiting" and "Asking" or "On the way", screen = "food" })
 	else app:ClearLive() end

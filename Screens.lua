@@ -14,7 +14,7 @@ local GATE = { SW = "StormWind", IF = "IronForge", DN = "Darnassus", ORG = "Orgr
 function S.CityPic(i) return UI.GameIcon("Spell_Arcane_Portal" .. GATE[S.CITIES[i].code]) end
 
 -- A card for what is on its way, with its button, and stars when it is over. steps: what it goes through; press() is the button, rate(n) a star.
--- card:Say(it, { picture, title, who, price, step, text, button }): it is nil when there is nothing to show
+-- card:Say(it, { picture, title, who, price, step, text, button, main }): it is nil when there is nothing to show. main = { text, press }: what to do now
 function S.Card(scroll, wide, steps, press, rate)
 	local card = scroll:Add(CreateFrame("Frame", nil, scroll.body), 10)
 	card:SetSize(wide, 118)
@@ -31,14 +31,22 @@ function S.Card(scroll, wide, steps, press, rate)
 	way:SetPoint("TOP", card, "TOP", 0, -84)
 	local what = UI.Text(card, "", { size = 14, width = wide - 32, lines = 3 })
 	local stars = scroll:Add(CreateFrame("Frame", nil, scroll.body), 12)
-	stars:SetSize(wide, 44)
+	stars:SetSize(wide, 78)
+	stars.ask = UI.Text(stars, "", { size = 15, weight = "medium", width = wide, justify = "CENTER" })
+	stars.ask:SetPoint("TOP", stars, "TOP", 0, -4)
 	for i = 1, 5 do
 		stars[i] = UI.IconButton(stars, { glyph = "star", size = 40, background = "raised", onClick = function() rate(i) end })
-		stars[i]:SetPoint("CENTER", stars, "CENTER", (i - 3) * 52, 0)
+		stars[i]:SetPoint("CENTER", stars, "BOTTOM", (i - 3) * 52, 22)
 	end
+	local main, go = nil, nil
+	main = scroll:Add(UI.Button(scroll.body, { text = "", onClick = function() if go then go() end end }), 12)
+	main:Hide()
 	local button = scroll:Add(UI.Button(scroll.body, { text = "Cancel", style = "soft", onClick = press }), 12)
 	function card:Say(it, o)
 		self:SetShown(it ~= nil) button:SetShown(it ~= nil) stars:SetShown(it ~= nil and it.over and it.stars ~= nil)
+		go = it and o.main and o.main[2]
+		main:SetShown(go ~= nil)
+		if go then main:SetText(o.main[1]) end
 		if not it then return end
 		UI.Paint(by, "SetTextColor", o.class and UI.ClassColor(o.class) or "sub")
 		pic:SetFile(o.picture)
@@ -48,22 +56,27 @@ function S.Card(scroll, wide, steps, press, rate)
 		local y = it.over and 80 or 134
 		what:SetPoint("TOPLEFT", self, "TOPLEFT", 16, -y)
 		self:SetHeight(y + what:GetStringHeight() + 17)
-		for i = 1, 5 do stars[i]:Lit(i <= (it.stars or 0)) end
+		local n = it.stars or 0
+		stars.ask:SetText(n == 0 and ("How was %s? Tap a star."):format(o.who) or ("Thanks! %s gets your %d %s."):format(o.who, n, n == 1 and "star" or "stars"))
+		for i = 1, 5 do stars[i]:Lit(i <= n) end
 	end
 	return card
 end
 
 local function doing(r)
 	if r.over then return r.text end
-	local pay = r.price == 0 and "It's free." or r.paid and "It's paid." or ("You pay %s when you're there."):format(S.Money(r.price))
+	if r.stage == "summoning" then
+		return r.going and ("On your way to %s."):format(r.place) or r.ready and "Your summon is ready." or r.declined and "You declined the summon." or r.name .. " is summoning you."
+	elseif r.stage == "arrived" then
+		return S.trading and ("Put %s in the trade window and press Trade."):format(S.Money(r.price)) or ("You're there. %s gets %s."):format(S.Paying(r), S.Money(r.price))
+	end
+	local again = r.failed and "The summon didn't work. They try again."
 	return ({
-		asking = "Asked. Waiting for an answer.",
-		accepted = r.failed and "The summon didn't work. They try again." or "Accepted. An invite is on its way. " .. pay,
-		line = ("Accepted. You're number %d in line."):format(r.line or 1),
-		invited = "They invite you. Join them.",
-		group = r.failed and "The summon didn't work. They try again." or "You're in their group. The summon comes next. " .. pay,
-		summoning = "Accept the summon when it comes up. " .. pay,
-		arrived = ("You're there. Trade %s to %s."):format(S.Money(r.price), r.payee or r.name),
+		asking = ("Waiting for %s to confirm."):format(r.name),
+		accepted = again or r.name .. " said yes. A group invite is coming.",
+		line = ("%s said yes. You're number %d in line."):format(r.name, r.line or 1),
+		invited = r.name .. " is inviting you to their group.",
+		group = again or "You're in the group. The summon is next.",
 	})[r.stage]
 end
 
@@ -80,7 +93,7 @@ app:AddScreen("summons", {
 		area:SetPoint("TOPLEFT", 0, -56)
 		area:SetSize(body:GetWidth(), body:GetHeight() - 56)
 		local scroll = UI.Scroll(area)
-		local card = S.Card(scroll, wide, { "Asked", "Accepted", "In group", "Summon", "There" }, function()
+		local card = S.Card(scroll, wide, { "Ask", "Invite", "Group", "Summon", "Pay" }, function()
 			local r = S.ride
 			if r.over then S.ForgetRide() elseif r.stage == "arrived" then S.EndRide() else S.CancelRide() end
 		end, S.RateRide)
@@ -88,7 +101,7 @@ app:AddScreen("summons", {
 		local empty = scroll:Add(UI.Empty(scroll.body, wide, S.PIC.summon), 10)
 		local group = scroll:Add(UI.Group(scroll.body), 14)
 		local rows = {}
-		scroll:Note("You pay in the trade window, once you're there.")
+		local note = scroll:Note("You pay in the trade window, once you're there.")
 
 		function S.Redraw(opening) -- opening: the page isn't on the screen yet
 			if not opening and not body:IsVisible() then return end
@@ -97,15 +110,16 @@ app:AddScreen("summons", {
 			input:SetShown(free)
 			area:SetPoint("TOPLEFT", 0, free and -56 or 0)
 			area:SetHeight(body:GetHeight() - (free and 56 or 0))
-			card:Say(r, r and { picture = S.PIC.warlock, class = "Warlock", title = r.place, who = r.name, price = S.Money(r.price), step = STEPAT[r.stage], text = doing(r), button = r.over and "Close" or r.stage == "arrived" and "Done" or "Cancel" })
+			card:Say(r, r and { picture = S.PIC.warlock, class = "Warlock", title = r.place, who = r.name, price = S.Money(r.price), step = STEPAT[r.stage], text = doing(r), button = r.over and "Close" or r.stage == "arrived" and "I've paid" or "Cancel", main = not r.over and r.stage == "arrived" and not S.trading and { "Pay " .. S.Money(r.price), S.PayRide } or nil })
+			if note then note:SetShown(free) end
 			local list = (r and not r.over) and {} or S.Offers(input:GetText() ~= "" and input:GetText() or nil)
 			for i = 1, math.max(#list, #rows) do
 				local d, row = list[i], rows[i]
 				if not row then
 					row = group:Row({ picture = S.PIC.warlock, title = " ", sub = " ", value = " ", strong = true, onClick = function(self)
 						local d = self.offer
-						app:Alert({ title = d.place, text = ("%s summons you for %s. They invite you to their group%s."):format(d.name, d.price == 0 and "free" or S.Money(d.price), d.price == 0 and "" or ", and you pay when you're there"),
-							buttons = { { "Cancel" }, { "Ask", function() S.AskRide(d) end, primary = true } } })
+						app:Alert({ title = d.place, text = ("%s will summon you for %s. OK?"):format(d.name, d.price == 0 and "free" or S.Money(d.price)),
+							buttons = { { "No Thanks" }, { "OK", function() S.AskRide(d) end, primary = true } } })
 					end })
 					rows[i] = row
 				end
