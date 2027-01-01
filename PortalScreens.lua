@@ -57,7 +57,6 @@ app:AddScreen("portals", {
 		local empty = scroll:Add(UI.Empty(scroll.body, wide, S.PIC.rune), 10)
 		local group = scroll:Add(UI.Group(scroll.body), 14)
 		local rows = {}
-		scroll:Note("Works with players who use Hitchhiker or Muber.\nNot made by their authors.")
 
 		function S.RedrawPortals(opening)
 			if not opening and not body:IsVisible() then return end
@@ -129,7 +128,7 @@ app:AddScreen("offerfare", {
 		local city = app.charDB.city or S.OurCities()[1]
 		body.fare:SetText(S.Money(app.charDB.payGate or 5000))
 		if city then body.to:Set({ picture = S.CityPic(city), title = "A portal to " .. S.CityName(city) }) end
-		body.about:SetText(("Mages with Hitchhiker only hear offers from %s. All of them get to see which place you're in."):format(S.Money(S.FLOOR)))
+		body.about:SetText(("Some mages only hear offers from %s. All of them get to see which place you're in."):format(S.Money(S.FLOOR)))
 		body.scroll:Layout()
 	end,
 })

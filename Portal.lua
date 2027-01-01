@@ -95,7 +95,7 @@ function S.WhyNoGate(city, fare, g)
 	if S.Try(IsInInstance) then return "Nobody can come to you in here." end
 	if S.Place() == S.CITIES[city].map then return "You're already in " .. S.CityName(city) .. "." end
 	if g and (S.gates[g.net .. g.key] ~= g or g.prices[city] ~= fare) then return "This mage has stopped, or changed their offer. Look at the list again." end
-	if not g and fare < S.FLOOR and not S.links.mu then return ("Mages with Hitchhiker only hear offers from %s."):format(S.Money(S.FLOOR)) end
+	if not g and fare < S.FLOOR and not S.links.mu then return ("Some mages only hear offers from %s."):format(S.Money(S.FLOOR)) end
 	if not g and not (S.Linked("hh") or S.Linked("mu")) then return "Still connecting. Try again in a few seconds." end
 end
 -- g: one mage from the list; without it, everybody who does it for that much

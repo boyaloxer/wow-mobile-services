@@ -52,7 +52,6 @@ app:AddScreen("food", {
 		local flat = scroll:Heading("One fee, whether 1 stack or " .. S.MOST)
 		local group = scroll:Add(UI.Group(scroll.body), 8)
 		local rows = {}
-		scroll:Note("Works with players who use Wuber.\nNot made by its author.")
 
 		function S.RedrawFood(opening)
 			if not opening and not body:IsVisible() then return end

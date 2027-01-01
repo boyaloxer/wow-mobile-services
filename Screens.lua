@@ -88,7 +88,7 @@ app:AddScreen("summons", {
 		local empty = scroll:Add(UI.Empty(scroll.body, wide, S.PIC.summon), 10)
 		local group = scroll:Add(UI.Group(scroll.body), 14)
 		local rows = {}
-		scroll:Note("You pay in the trade window, once you're there.\nWorks with players who use Wuber.\nNot made by its author.")
+		scroll:Note("You pay in the trade window, once you're there.")
 
 		function S.Redraw(opening) -- opening: the page isn't on the screen yet
 			if not opening and not body:IsVisible() then return end
