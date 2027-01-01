@@ -20,13 +20,10 @@ function S.RideWord(r)
 	return LIVE[r.stage]
 end
 function S.Paying(r) return r.payee and S.Name(r.payee) or r.name end
-local function seen() return app:IsOpen() and app:CurrentScreen() == "summons" end
--- bad news while the page isn't on the screen
-local function tell(title, text) if not seen() then app:Notify({ title = title, text = text, screen = "summons" }) end end
+local function tell(title, text) S.Tell("summons", title, text) end -- bad news
 local function save()
 	local r = S.ride
 	app.charDB.ride = r and not r.over and r or nil
-	if app.KeepOpen then app:KeepOpen(S.RideOn()) end -- (there's a trade to click through)
 	S.ShowLive()
 	S.Changed()
 end
@@ -185,7 +182,7 @@ function S.OnStage(key, id, s, payee)
 	if s == "arrived" and (r.paid or r.price == 0) then return S.EndRide() end
 	stage(s)
 	if s == "summoning" then r.failed = nil S.Changed()
-	elseif s == "arrived" and not seen() and app.Prompt then
+	elseif s == "arrived" and not S.Seen("summons") and app.Prompt then
 		app:Prompt({ picture = S.PIC.warlock, title = "You're in " .. r.place, text = ("Pay %s %s?"):format(S.Paying(r), S.Money(r.price)), yes = "Pay", no = "Later",
 			alive = function() return S.ride == r and not r.over and not S.trading end, pressed = function(yes) if yes then S.PayRide() end end })
 	end
@@ -224,14 +221,9 @@ function S.InviteAsked(name)
 	o.which, o.title = "PARTY_INVITE", "Group invite"
 	S.Log("the game asks: invite from", S.Name(name), app:Prompt(o) and "shown" or "not shown")
 end
--- Opens the trade with who gets the gold. The game lets no addon put gold in: that, and the last word, is the player's
 function S.PayRide()
 	local r = S.ride
-	if not S.RideOn() then return end
-	local unit, open = S.UnitOf(r.payee and S.Key(r.payee) or r.key), rawget(_G, "InitiateTrade")
-	if not unit or not open then return app:Alert({ title = "Open a trade with " .. S.Paying(r), text = ("They aren't in your group any more. Right-click them, choose Trade, and put in %s."):format(S.Money(r.price)) }) end
-	S.Log("opening the trade with", S.Paying(r))
-	open(unit)
+	if S.RideOn() then S.Pay(S.Paying(r), r.payee and S.Key(r.payee) or r.key, r.price) end
 end
 function S.RideGroup()
 	local r = S.ride

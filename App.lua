@@ -5,6 +5,7 @@
 --   Ride.lua: being summoned. Drive.lua: summoning others.
 --   Food.lua: ordering food and water. Deliver.lua: bringing it. Portal.lua: getting a portal. PortalOpen.lua: opening one for others.
 --   PortalWire.lua: every message spoken with players' Hitchhiker and Muber. Link.lua: the hidden channels of those two.
+--   Flow.lua: what they share: telling the player, paying, requests to the player, and what came in.
 --   HomeScreen.lua, Screens.lua, FoodScreens.lua, PortalScreens.lua: what you see. Log.lua: what happened.
 local _, S = ...
 local AT = "Interface\\AddOns\\WoWMobile_Services\\"
@@ -12,7 +13,7 @@ S.USE_THAT = "Your addon Wuber is on, and it does the same. With both working, p
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.17", author = "boyaloxer", tablet = true,
+	version = "0.18", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
@@ -44,14 +45,15 @@ local app = WoWMobile:RegisterApp({
 		app:Every(1, function()
 			if not S.standDown then S.TickChannel() S.TickRide() S.TickDrive() S.TickFood() S.TickDeliver() end
 			S.TickPortals()
+			S.TickFlow()
 			S.Changed()
 		end)
+		app:RegisterEvent("PARTY_INVITE_REQUEST", function(name) app:After(0, function() S.InviteAsked(name) end) end)
 		if S.standDown then return end -- Wuber doesn't do portals, so those stay
 		S.StartChannel(app)
 		app:UsePrefix(S.PREFIX, S.Heard)
 		-- (the game builds its window in the same moment: ours comes right after)
 		app:RegisterEvent("CONFIRM_SUMMON", function() app:After(0, S.SummonAsked) end)
-		app:RegisterEvent("PARTY_INVITE_REQUEST", function(name) app:After(0, function() S.InviteAsked(name) end) end)
 		app:RegisterEvent("GROUP_ROSTER_UPDATE", function() S.RideGroup() S.DriveGroup() S.Changed() end)
 	end,
 	onOpen = function() S.open = true if not S.standDown then S.TickChannel() end end,
@@ -167,11 +169,13 @@ end
 function S.ShowLive()
 	local r, o = S.ride, S.order
 	if r and not r.over then app:SetLive({ left = S.RideWord(r), screen = "summons" })
-	elseif S.GateOn() then app:SetLive({ left = "Portal", right = S.GateWord(S.gate), screen = "portals" })
-	elseif o and not o.over then app:SetLive({ left = "Food", right = o.stage == "waiting" and "Asking" or "On the way", screen = "food" })
+	elseif S.GateOn() then app:SetLive({ left = S.GateWord(S.gate), screen = "portals" })
+	elseif o and not o.over then app:SetLive({ left = S.OrderWord(o), screen = "food" })
 	else app:ClearLive() end
+	S.Hold()
 end
 function S.Changed()
+	if S.GateOn() and not S.RideOn() then S.ShowLive() end -- (being in their group changes what comes next)
 	if S.RedrawHome then S.RedrawHome() end
 	if S.Redraw then S.Redraw() end
 	if S.RedrawDrive then S.RedrawDrive() end

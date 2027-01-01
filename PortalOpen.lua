@@ -37,7 +37,7 @@ local function remove(c, why)
 	S.Log("portal for", c.name, "over:", why)
 	save()
 end
-local function tell(title, text, urgent) app:Notify({ title = title, text = text, screen = "gate", urgent = urgent }) end
+local function tell(title, text) S.Tell("gate", title, text) end
 
 ---------------------------------------------------------------------------
 -- The offer
@@ -127,8 +127,11 @@ function S.OnCall(net, sender, key, id, city, fare, place)
 		end
 	end
 	S.calls[#S.calls + 1] = { net = net, id = id, key = key, name = S.Name(sender), addr = sender, city = city, fare = fare, place = place, stage = "new", at = time(), heard = time(), paid = 0 }
-	tell(S.Name(sender) .. " wants a portal", ("To %s, for %s."):format(S.CityName(city), S.Money(fare)), true)
+	local c = S.calls[#S.calls]
 	save()
+	S.Request({ screen = "gate", title = "Portal request", picture = S.CityPic(city), ends = c.at + KEEP[net], text = ("%s wants a portal to %s. %s %s Accept?"):format(c.name, S.CityName(city),
+		net == "hh" and ("You go to them%s."):format(place and place ~= "" and " at " .. place or "") or "They come to you.", S.Gain(fare)),
+		alive = function() return c.stage == "new" and call(c.net, c.key, c.id or c.city) == c end, yes = function() S.AcceptCall(c) end, no = function() S.DropCall(c) end })
 end
 -- taken by another mage, or not wanted any more
 function S.OnCallGone(net, key, id)
@@ -161,7 +164,7 @@ function S.OnCallTaken(sender, key, id, fare)
 	if not c or c.stage == "new" then return S.Post("hh", sender, S.Hh.Off(id, "busy")) end
 	if c.stage ~= "offered" then return end
 	c.stage, c.fare = "coming", fare or c.fare
-	tell(c.name .. " takes your portal", "They're invited. " .. (c.place ~= "" and "Find them at " .. c.place .. "." or ""))
+	tell(c.name .. " takes your portal", c.place and c.place ~= "" and "Go to them at " .. c.place .. "." or "Go to them.")
 	S.InviteCall(c)
 	save()
 end
@@ -171,10 +174,14 @@ function S.CallOpen(c)
 	if c.net == "hh" then S.Post("hh", c.addr, S.Hh.Stage(c.id, "riding")) end
 	save()
 end
+local function closed(c)
+	S.Finished("gate", c.id or c.key, c.name, c.paid, c.fare, c.fare == 0 and "They went through, for free." or ("They went through. You haven't seen %s from them."):format(S.Money(c.fare)), S.CityPic(c.city))
+end
 function S.CallDone(c)
 	if c.stage ~= "open" and c.stage ~= "coming" or not call(c.net, c.key, c.id or c.city) then return end
 	S.Post(c.net, c.addr, c.net == "hh" and S.Hh.Stage(c.id, "dropped") or S.Mu.Done(c.city))
 	remove(c, "done")
+	closed(c)
 end
 -- a new one gets a no; one with a yes is called off
 function S.DropCall(c)
@@ -187,13 +194,13 @@ end
 function S.OnCallThrough(key, id)
 	local c = call("hh", key, id)
 	if not c or c.stage ~= "coming" and c.stage ~= "open" then return end
-	tell(c.name .. " is through", c.paid >= c.fare and "And paid." or ("You haven't seen %s from them."):format(S.Money(c.fare)))
 	remove(c, "through")
+	closed(c)
 end
 function S.OnCallOff(net, key, what)
 	local c = call(net, key, what)
 	if not c then return end
-	if c.stage ~= "new" then tell(c.name .. " cancelled", "They don't need the portal any more.") end
+	if c.stage ~= "new" then app:Notify({ title = c.name .. " cancelled", text = "They don't need the portal any more.", screen = "gate" }) end
 	remove(c, "cancelled")
 end
 function S.CallUnreached(key)

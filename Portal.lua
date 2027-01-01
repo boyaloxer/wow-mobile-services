@@ -25,7 +25,7 @@ local function save()
 	S.ShowLive()
 	S.Changed()
 end
-local function tell(title, text) app:Notify({ title = title, text = text, screen = "portals" }) end
+local function tell(title, text) S.Tell("portals", title, text) end
 
 ---------------------------------------------------------------------------
 -- The mages
@@ -119,7 +119,7 @@ function S.AskGate(city, fare, g)
 end
 local function agreed(o, net, sender, key, fare)
 	o.net, o.key, o.name, o.addr, o.fare, o.stage, o.yes, o.paid = net, key, S.Name(sender), sender, fare, "coming", now(), 0
-	tell(o.name .. " opens your portal", ("To %s, for %s."):format(S.CityName(o.city), S.Money(o.fare)))
+	if net == "hh" then tell(o.name .. " is on the way", ("To open your portal to %s."):format(S.CityName(o.city))) end
 	save()
 end
 -- Hitchhiker: a mage offers. The first one gets it, as their addon expects.
@@ -148,7 +148,7 @@ function S.OnGateYes(sender, key, city)
 	end
 	if o.tried[key] and o.key ~= key and not o.late then -- our "never mind" and their yes crossed
 		o.late = true
-		tell(S.Name(sender) .. " also said yes", "That came too late. Decline their invite.")
+		app:Notify({ screen = "portals", title = S.Name(sender) .. " also said yes", text = "That came too late. Decline their invite." })
 	end
 end
 local function noFrom(o, name)
@@ -184,7 +184,10 @@ function S.OnGateStage(key, id, stage)
 	o.line, o.far = nil, nil
 	if stage == "through" then return over(("You're in %s."):format(S.CityName(o.city)), true) end
 	o.stage = stage
-	if stage == "open" then tell("Your portal is open", ("Pay %s %s, then step through."):format(o.name, S.Money(o.fare))) end
+	if not o.told then
+		o.told = true
+		tell(o.name .. " is here", o.fare > o.paid and ("Your portal to %s is next. Have %s ready."):format(S.CityName(o.city), S.Money(o.fare - o.paid)) or ("Your portal to %s is next."):format(S.CityName(o.city)))
+	end
 	save()
 end
 function S.OnGateLine(key, id, n) local o = ours("hh", key, id) if o then o.line = n > 0 and n or nil save() end end
@@ -199,6 +202,8 @@ function S.CancelGate()
 	if o.net == "hh" then S.Post("hh", o.addr, S.Hh.Off(o.id, "rider")) return over("Cancelled.") end
 	over(("Cancelled here, but %s's addon can't be told. Leave their group, or tell them."):format(o.name))
 end
+function S.GateDue(o) return math.max(0, o.fare - (o.paid or 0)) end
+function S.PayGate() local o = S.gate if S.GateOn() and o.key then S.Pay(o.name, o.key, S.GateDue(o)) end end
 function S.ForgetGate() S.gate = nil save() end
 function S.GateUnreached(key)
 	S.gates["hh" .. key], S.gates["mu" .. key] = nil, nil

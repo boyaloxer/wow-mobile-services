@@ -17,7 +17,7 @@ local function size(list) local n = 0 for _ in pairs(list) do n = n + 1 end retu
 local SERVICES = {
 	{ id = "summons", name = "Summons", screen = "summons", about = "A warlock brings you to them", going = function() local r = S.ride return r and not r.over and S.RideWord(r) end,
 		now = function() local l = S.Offers() return l[1] and many(#l, "warlock", "warlocks") .. from(l, function(d) return d.price end) end },
-	{ id = "food", name = "Food and water", screen = "food", about = "A mage brings it to you", going = function() local o = S.order return o and not o.over and (o.stage == "waiting" and "Asking" or "On the way") end,
+	{ id = "food", name = "Food and water", screen = "food", about = "A mage brings it to you", going = function() local o = S.order return o and not o.over and S.OrderWord(o) end,
 		now = function() return next(S.mages) and many(size(S.mages), "mage", "mages") .. from(S.mages, function(c) return c.fee end) end },
 	{ id = "portals", name = "Portals", screen = "portals", alone = true, about = "A mage opens one for you", going = function() return S.GateOn() and S.GateWord(S.gate) end,
 		now = function()

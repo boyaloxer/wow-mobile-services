@@ -171,7 +171,10 @@ local function over(text, good)
 	S.Log("order over:", text)
 	save()
 end
-local function tell(title, text) app:Notify({ title = title, text = text, screen = "food" }) end
+local function tell(title, text) S.Tell("food", title, text) end
+function S.OrderHere(o) local yards = S.Yards(o) return o.here or o.near and yards ~= nil and yards <= 30 end
+function S.OrderWord(o) return o.stage == "waiting" and "Confirming" or S.OrderHere(o) and "Time to pay" or o.near and "Almost here" or "On the way" end
+function S.PayOrder() local o = S.order if S.OrderOn() then S.Pay(o.name, o.key, o.fee) end end
 function S.WhyNoOrder(c)
 	if S.standDown then return S.USE_THAT end
 	if S.OrderOn() then return "You already have an order on the way." end
@@ -244,11 +247,11 @@ function S.MageSays(sender, key, sub, id, a, b, c, d)
 		tell("Order over", o.text)
 	elseif sub == "m" then
 		o.peer = { map = b, x = c, y = d, at = time() }
-		if (a == "n" or a == "h") and not o.near and o.stage == "accepted" then
-			o.near = true
-			tell(o.name .. " is nearby", ("Trade them %s when they're here."):format(S.Money(o.fee)))
+		if (a == "n" or a == "h") and o.stage == "accepted" then
+			if not o.near then tell(o.name .. (a == "h" and " is here" or " is almost here"), ("Have %s ready for the trade."):format(S.Money(o.fee))) end
+			o.near, o.here = true, o.here or a == "h" or nil
 		end
-		S.Changed()
+		save()
 	end
 end
 function S.OrderTrade(t)

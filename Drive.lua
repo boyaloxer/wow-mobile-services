@@ -122,8 +122,10 @@ function S.OnRequest(sender, key, id, place, price, about)
 	if #S.jobs >= HOLD then return S.Whisper(sender, "N", id, "full") end
 	S.jobs[#S.jobs + 1] = { id = id, key = key, name = S.Name(sender), addr = sender, place = place, price = price, stage = "new", at = now() }
 	app:SetBadge(count("new"))
-	app:Notify({ title = S.Name(sender) .. " wants a summon", text = S.Money(price) .. ". Accept or decline.", screen = "drive", urgent = true })
+	local j = S.jobs[#S.jobs]
 	save()
+	S.Request({ screen = "drive", title = "Summon request", picture = S.PIC.summon, ends = j.at + ANSWER_BY, text = ("%s wants a summon to %s. %s Accept?"):format(j.name, j.place ~= "" and j.place or "you", S.Gain(price)),
+		alive = function() return j.stage == "new" and job(j.key, j.id) == j end, yes = function() S.AcceptJob(j) end, no = function() S.DeclineJob(j) end })
 end
 local function invite(j)
 	local go = C_PartyInfo and C_PartyInfo.InviteUnit or rawget(_G, "InviteUnit")
@@ -169,7 +171,7 @@ end
 function S.OnStars(key, id, n)
 	if stars[id] ~= key or not n or n < 1 then return end
 	stars[id] = nil
-	app:Notify({ title = ("%d of 5 stars"):format(n), text = "From " .. S.Name(key):gsub("(%S+)", function(w) return w:sub(1, 1):upper() .. w:sub(2) end) .. ".", screen = "drive", silent = true })
+	S.Starred("drive", id, (S.Name(key):gsub("(%S+)", function(w) return w:sub(1, 1):upper() .. w:sub(2) end)), n)
 end
 
 ---------------------------------------------------------------------------
@@ -180,7 +182,8 @@ function S.JobStage(j, s)
 	S.Whisper(j.addr, "S", j.id, s)
 	if s == "paid" or s == "done" then
 		stars[j.id] = j.key
-		return remove(j)
+		remove(j)
+		return S.Finished("drive", j.id, j.name, j.price > 0 and (j.got or j.price) or nil, j.price, "You summoned them for free.", S.PIC.warlock)
 	end
 	j.stage, j.at = s, now()
 	if s == "arrived" and (j.paid or j.price == 0) then return S.JobStage(j, "paid") end
@@ -199,6 +202,7 @@ end
 function S.DriveTrade(t)
 	local j = job(t.key)
 	if not j or j.stage == "new" or t.got < j.price then return end
+	j.got = t.got
 	if j.stage == "arrived" then return S.JobStage(j, "paid") end
 	j.paid = true
 	save()

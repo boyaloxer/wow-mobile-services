@@ -4,19 +4,35 @@
 local _, S = ...
 local app, UI = S.app, WoWMobile.UI
 
-local function pay(o) return o.fare == 0 and "It's free." or o.paid >= o.fare and "It's paid." or ("Pay %s before you step through."):format(S.Money(o.fare)) end
+local TO_YOU, TO_THEM = { "Ask", "On the way", "Here", "Portal" }, { "Ask", "Invite", "Go there", "Portal" }
+local function joined(o) return o.key and S.UnitOf(o.key) ~= nil end -- in the mage's group
+local function step(o)
+	if o.net == "mu" then return joined(o) and 3 or 2 end
+	return ({ asking = 1, coming = 2, here = 3, open = 4 })[o.stage]
+end
+-- can the gold change hands now?
+local function payable(o) return not o.over and S.GateDue(o) > 0 and (o.stage == "here" or o.stage == "open" or o.net == "mu" and joined(o) and S.Try(UnitIsVisible, S.UnitOf(o.key))) end -- (the game shows them near us)
 local function doing(o)
 	if o.over then return o.text end
-	if o.stage == "asking" then return (o.only and "Asked. Waiting for an answer." or "Asking the mages. The first one who says yes opens it.") end
-	if o.stage == "here" then return "They're here. The portal comes next. " .. pay(o) end
-	if o.stage == "open" then return "It's open. " .. pay(o) end
-	if o.line then return ("%d before you. "):format(o.line) .. pay(o) end
-	if o.net == "mu" then return ("Take their invite, and go to them%s. "):format(o.place and o.place ~= "" and " in " .. o.place or "") .. pay(o) end
+	if o.stage == "asking" then return o.only and ("Waiting for %s to confirm."):format(o.name) or "Asking the mages. The first one who says yes opens it." end
+	local due = S.GateDue(o)
+	if S.trading and payable(o) then return ("Put %s in the trade window and press Trade."):format(S.Money(due)) end
+	if o.stage == "open" then return due > 0 and "The portal is open. Pay, then step through." or "The portal is open. Step through." end
+	if o.stage == "here" then return o.name .. " is here. The portal is next." end
+	if o.line then return ("%s said yes. You're number %d in line."):format(o.name, o.line) end
+	if o.net == "mu" then
+		if not joined(o) then return o.name .. " said yes. A group invite is coming." end
+		return ("Go to %s%s. They open the portal there."):format(o.name, o.place and o.place ~= "" and " in " .. o.place or "")
+	end
 	local far = o.far and math.ceil((o.far - (time() - o.farAt)) / 60)
-	return (far and far > 0 and ("They come to you, in about %d min. "):format(far) or "They come to you. ") .. pay(o)
+	return o.name .. " is on the way" .. (far and far > 0 and (", about %d min"):format(far) or "") .. "."
 end
 function S.GateWord(o)
-	return ({ asking = "Asking", coming = o.net == "mu" and "Go to them" or "On the way", here = "They're here", open = "It's open" })[o.stage]
+	if o.stage == "asking" then return o.only and "Confirming" or "Asking mages" end
+	if o.stage == "open" then return S.GateDue(o) > 0 and "Time to pay" or "Step through" end
+	if o.stage == "here" then return "Mage is here" end
+	if o.line then return ("Number %d in line"):format(o.line) end
+	return o.net ~= "mu" and "On the way" or joined(o) and "Go to the mage" or "Invite incoming"
 end
 
 app:AddScreen("portals", {
@@ -24,7 +40,7 @@ app:AddScreen("portals", {
 	build = function(body)
 		local wide = body:GetWidth() - 32
 		local scroll = UI.Scroll(body)
-		local card = S.Card(scroll, wide, { "Asked", "On the way", "Here", "Open" }, function()
+		local card = S.Card(scroll, wide, TO_YOU, function()
 			if S.gate.over then return S.ForgetGate() end
 			if S.gate.stage == "asking" then return S.CancelGate() end
 			app:Alert({ title = "Cancel the portal?", text = S.gate.name .. " has said yes.", buttons = { { "Keep it", primary = true }, { "Cancel portal", S.CancelGate, danger = true } } })
@@ -61,7 +77,7 @@ app:AddScreen("portals", {
 		function S.RedrawPortals(opening)
 			if not opening and not body:IsVisible() then return end
 			local o, on, city = S.gate, S.GateOn(), body.city
-			card:Say(o, o and { picture = S.CityPic(o.city), title = S.CityName(o.city), class = o.name and "Mage", who = o.name or "Any mage", price = S.Money(o.fare), step = ({ asking = 1, coming = 2, here = 3, open = 4 })[o.stage], text = doing(o), button = o.over and "Close" or "Cancel" })
+			card:Say(o, o and { picture = S.CityPic(o.city), title = S.CityName(o.city), class = o.name and "Mage", who = o.name or "Any mage", price = S.Money(o.fare), step = step(o), steps = o.net == "mu" and TO_THEM or nil, main = payable(o) and not S.trading and { "Pay " .. S.Money(S.GateDue(o)), S.PayGate } or nil, text = doing(o), button = o.over and "Close" or "Cancel" })
 			local usable = not on and city ~= nil and not S.NoPortals()
 			if where then
 				where:SetShown(usable)
@@ -76,10 +92,9 @@ app:AddScreen("portals", {
 						local g, city = self.gate, body.city
 						local fare = g.prices[city]
 						if not fare then return end
-						local how = g.net == "mu" and ("You go to them%s, and they open it there."):format(g.place ~= "" and " in " .. g.place or "")
-							or "They come to you. They get to see which place you're in."
-						app:Alert({ title = "Ask " .. g.name, text = ("A portal to %s, for %s. %s"):format(S.CityName(city), S.Money(fare), how),
-							buttons = { { "Cancel" }, { "Ask", function() S.AskGate(city, fare, g) end, primary = true } } })
+						local text = g.net == "mu" and ("%s will open it for %s. You go to them%s. OK?"):format(g.name, S.Money(fare), g.place ~= "" and " in " .. g.place or "")
+							or ("%s will come and open it for %s. They'll see which place you're in. OK?"):format(g.name, S.Money(fare))
+						app:Alert({ title = "Portal to " .. S.CityName(city), text = text, buttons = { { "No Thanks" }, { "OK", function() S.AskGate(city, fare, g) end, primary = true } } })
 					end })
 					rows[i] = row
 				end
@@ -133,21 +148,22 @@ app:AddScreen("offerfare", {
 	end,
 })
 
-local STEP = { -- what a row says, and what a press on it can do
-	new = { nil, "Accept", function(c) S.AcceptCall(c) end },
-	offered = { "Offered. Waiting for them.", nil },
-	coming = { nil, "It's open", function(c) S.CallOpen(c) end },
-	open = { "It's open", "Done", function(c) S.CallDone(c) end },
-}
-local function line(c)
-	if c.stage == "new" then return "New: to " .. S.CityName(c.city) end
-	if c.stage ~= "coming" then return STEP[c.stage][1] end
-	return (c.net == "hh" and c.place and c.place ~= "" and "Go to " .. c.place or "They come to you") .. (c.paid >= c.fare and c.fare > 0 and ", paid" or "")
+-- what a player's card says: the step, the words, and what to press
+local function call(c)
+	if c.stage == "new" then
+		return nil, ("Wants a portal to %s. %s"):format(S.CityName(c.city), c.net == "hh" and ("You go to them%s."):format(c.place and c.place ~= "" and " at " .. c.place or "") or "They come to you."), "Accept", S.AcceptCall
+	elseif c.stage == "offered" then return 1, "Offered. Waiting for them to take it."
+	elseif c.stage == "coming" then
+		return 2, (S.UnitOf(c.key) and "" or "Invited. ") .. (c.net == "hh" and ("Go to them%s, and open the portal."):format(c.place and c.place ~= "" and " at " .. c.place or "") or "They come to you. Open the portal when they're here."), "It's open", S.CallOpen
+	end
+	local due = c.fare - c.paid
+	return due > 0 and 3 or 4, due > 0 and ("The portal is open. They trade you %s."):format(S.Money(due)) or "The portal is open. They step through.", "Done", S.CallDone
 end
 app:AddScreen("gate", {
 	title = "Open portals",
 	build = function(body)
 		local scroll = UI.Scroll(body)
+		local deck = S.Deck(scroll, UI.Wide(scroll.body), { "Offer", "Meet", "Pay", "Through" })
 		local top = scroll:Add(UI.Group(scroll.body), 10)
 		local switch = top:Row({ picture = S.PIC.mage, title = "Open portals", sub = " ", toggle = { get = function() return S.opening end, set = function(on) if on then S.StartOpening() else S.StopOpening() end S.Changed() end } })
 		local stock = top:Row({ picture = S.PIC.rune, title = "Rune of Portals", sub = " " })
@@ -158,38 +174,24 @@ app:AddScreen("gate", {
 			body.price:ClearFocus()
 		end }), 8)
 		body.price = price
-		scroll:Heading("Requests")
-		local empty = scroll:Add(UI.Empty(scroll.body, UI.Wide(scroll.body), S.PIC.rune), 0)
-		local group = scroll:Add(UI.Group(scroll.body), 8)
-		local rows = {}
+		local empty = scroll:Add(UI.Empty(scroll.body, UI.Wide(scroll.body), S.PIC.rune), 18)
+		local function say(c)
+			if c.past then return S.SayPast(c, "gate") end
+			local at, text, word, go = call(c)
+			local buttons = { { c.stage == "new" and "Decline" or "Cancel", function() S.DropCall(c) end } }
+			if c.stage == "coming" and not S.UnitOf(c.key) then buttons[2] = { "Invite", function() S.InviteCall(c) end } end
+			if word then buttons[#buttons + 1] = { word, function() go(c) end, main = true } end
+			local paid = c.fare > 0 and c.paid >= c.fare
+			return { picture = S.CityPic(c.city), title = c.name, price = paid and "Paid" or S.Money(c.fare), good = paid, step = at, text = text, buttons = buttons }
+		end
 		function S.RedrawGate(opening)
 			if not opening and not body:IsVisible() then return end
 			switch:Set({ sub = S.opening and (S.OpenRests() or "On. Players can ask you.") or "Off. You open them for a fee." })
 			stock:Set({ sub = ("%d in your bags"):format(S.Runes()) })
-			for i = 1, math.max(#S.calls, #rows) do
-				local c, row = S.calls[i], rows[i]
-				if not row then
-					row = group:Row({ picture = S.PIC.rune, title = " ", sub = " ", value = " ", strong = true, onClick = function(self)
-						local c = self.call
-						local step = STEP[c.stage]
-						local text = ("To %s, for %s. "):format(S.CityName(c.city), S.Money(c.fare))
-						if c.stage == "new" then text = text .. (c.net == "hh" and ("You go to them%s."):format(c.place ~= "" and " at " .. c.place or "") or "They come to you.")
-						else text = text .. "They need to be in your group." end
-						local buttons = { { "Close" }, { c.stage == "new" and "Decline" or "Call it off", function() S.DropCall(c) end, danger = true } }
-						if c.stage == "coming" then buttons[#buttons + 1] = { "Invite again", function() S.InviteCall(c) end } end
-						if step[2] then buttons[#buttons + 1] = { step[2], function() step[3](c) end, primary = true } end
-						app:Alert({ title = c.name, text = text, buttons = buttons })
-					end })
-					rows[i] = row
-				end
-				row.call = c
-				row:SetShown(c ~= nil)
-				if c then row:Set({ picture = S.CityPic(c.city), title = c.name, sub = line(c), value = S.Money(c.fare) }) end
-			end
-			if S.opening then empty:Say("Nobody has asked yet", "Requests appear here.") else empty:Say("You're not opening any", "Turn on the switch, and players can ask.") end
-			empty:SetShown(#S.calls == 0)
-			group:SetShown(#S.calls > 0)
-			group:Layout()
+			local list = S.WithPast(S.calls, "gate")
+			deck:Fill(list, say)
+			if S.opening then empty:Say("Nobody has asked yet", "When somebody does, you're asked right away.") else empty:Say("You're not opening any", "Turn on the switch, and players can ask.") end
+			empty:SetShown(#list == 0)
 			scroll:Layout()
 		end
 	end,

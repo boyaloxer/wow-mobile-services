@@ -7,8 +7,12 @@ local NAME = { water = "Water", food = "Food" }
 
 local function doing(o)
 	if o.over then return o.text end
-	if o.stage == "waiting" then return "Asked. Waiting for an answer." end
-	return ("%s. Trade them %s when they're here."):format(S.Where(o) or "On the way", S.Money(o.fee))
+	if o.stage == "waiting" then return ("Waiting for %s to confirm."):format(o.name) end
+	if S.trading then return ("Put %s in the trade window and press Trade."):format(S.Money(o.fee)) end
+	local yards, where = S.Yards(o), S.Where(o)
+	if S.OrderHere(o) then return ("%s is here. Trade them %s."):format(o.name, S.Money(o.fee)) end
+	if o.near then return ("%s is almost here%s."):format(o.name, yards and (", about %d yards away"):format(math.floor(yards / 10 + .5) * 10) or "") end
+	return o.name .. " is on the way" .. (where and ", " .. where:sub(1, 1):lower() .. where:sub(2) or "") .. "."
 end
 
 app:AddScreen("food", {
@@ -16,10 +20,10 @@ app:AddScreen("food", {
 	build = function(body)
 		local wide = body:GetWidth() - 32
 		local scroll = UI.Scroll(body)
-		local card = S.Card(scroll, wide, { "Asked", "On the way", "Traded" }, function()
+		local card = S.Card(scroll, wide, { "Ask", "On the way", "Trade" }, function()
 			local o = S.order
 			if o.over then S.ForgetOrder() elseif o.stage == "waiting" then S.CancelOrder() else
-				app:Alert({ title = "Your order", text = o.name .. " is bringing it. Did you get it?", buttons = { { "Close" }, { "Cancel order", S.CancelOrder, danger = true }, { "I got it", S.GotOrder, primary = true } } })
+				app:Alert({ title = "Cancel the order?", text = o.name .. " is already on the way.", buttons = { { "Keep it", primary = true }, { "Cancel order", S.CancelOrder, danger = true } } })
 			end
 		end, S.RateOrder)
 
@@ -56,8 +60,8 @@ app:AddScreen("food", {
 		function S.RedrawFood(opening)
 			if not opening and not body:IsVisible() then return end
 			local o = S.order
-			card:Say(o, o and { picture = S.PIC[S.KindOf(o.rows[1].item) or "water"], title = S.What(o.rows), class = "Mage", who = o.name, price = S.Money(o.fee), step = o.stage == "waiting" and 1 or 2, text = doing(o),
-				button = o.over and "Close" or o.stage == "waiting" and "Cancel" or "Got it, or cancel" })
+			card:Say(o, o and { picture = S.PIC[S.KindOf(o.rows[1].item) or "water"], title = S.What(o.rows), class = "Mage", who = o.name, price = S.Money(o.fee), step = o.stage == "waiting" and 1 or S.OrderHere(o) and 3 or 2, text = doing(o), button = o.over and "Close" or "Cancel",
+				main = not o.over and o.stage ~= "waiting" and S.OrderHere(o) and not S.trading and { "Pay " .. S.Money(o.fee), S.PayOrder } or nil, also = not o.over and o.stage ~= "waiting" and (o.near or not S.Yards(o) and time() - (o.yes or 0) > 60) and { "I got it", S.GotOrder } or nil })
 			local on, want = S.OrderOn(), S.Pick()
 			pick:SetShown(not on)
 			for _, kind in ipairs(S.KINDS) do
@@ -74,8 +78,8 @@ app:AddScreen("food", {
 						local c = self.mage
 						local order = S.RowsFor(c)
 						if not order then return end
-						app:Alert({ title = "Order from " .. c.name, text = ("%s, for %s. They walk over and trade it to you. Until it's done, they get to see where you are."):format(S.What(order, true), S.Money(c.fee)),
-							buttons = { { "Cancel" }, { "Order", function() S.PlaceOrder(c) end, primary = true } } })
+						app:Alert({ title = S.What(order), text = ("%s will bring it to you for %s. They'll see where you are until then. OK?"):format(c.name, S.Money(c.fee)),
+							buttons = { { "No Thanks" }, { "OK", function() S.PlaceOrder(c) end, primary = true } } })
 					end })
 					rows[i] = row
 				end
@@ -102,6 +106,7 @@ app:AddScreen("deliver", {
 	title = "Deliver",
 	build = function(body)
 		local scroll = UI.Scroll(body)
+		local deck = S.Deck(scroll, UI.Wide(scroll.body), { "Order", "Go there", "Trade" })
 		local top = scroll:Add(UI.Group(scroll.body), 10)
 		local switch = top:Row({ picture = S.PIC.mage, title = "Deliver food and water", sub = " ", toggle = { get = function() return S.delivering end, set = function(on) if on then S.StartDelivering() else S.StopDelivering() end S.Changed() end } })
 		local stock = top:Row({ picture = S.PIC.water, title = "In your bags", sub = " " })
@@ -112,37 +117,33 @@ app:AddScreen("deliver", {
 			body.fee:ClearFocus()
 		end }), 8)
 		body.fee = fee
-		scroll:Heading("Orders")
-		local empty = scroll:Add(UI.Empty(scroll.body, UI.Wide(scroll.body), S.PIC.food), 0)
-		local group = scroll:Add(UI.Group(scroll.body), 8)
-		local rows = {}
+		local empty = scroll:Add(UI.Empty(scroll.body, UI.Wide(scroll.body), S.PIC.food), 18)
+		local function say(j)
+			if j.past then return S.SayPast(j, "deliver") end
+			local o = { picture = S.PIC[S.KindOf(j.rows[1].item) or "water"], title = j.name, price = S.Money(j.fee) }
+			local where = S.Where(j) or "Somewhere"
+			if j.stage == "new" then
+				o.text = ("Wants %s. %s%s."):format(S.What(j.rows), where, j.level and (", level %d"):format(j.level) or "")
+				o.buttons = { { "Decline", function() S.DropTask(j) end }, { "Accept", function() S.AcceptTask(j) end, main = true } }
+				return o
+			end
+			local yards = S.Yards(j)
+			local near = yards and yards <= 30
+			o.step = near and 3 or 2
+			o.text = near and ("They're right here. Trade them %s for %s."):format(S.What(j.rows), S.Money(j.fee)) or ("Bring them %s. %s."):format(S.What(j.rows), where)
+			o.buttons = { { "Can't go", function() S.DropTask(j, "r") end } }
+			if not S.UnitOf(j.key) then o.buttons[2] = { "Invite", function() S.InviteTask(j) end } end -- so that both see each other on the map
+			o.buttons[#o.buttons + 1] = { "Delivered", function() S.DoneTask(j) end, main = near }
+			return o
+		end
 		function S.RedrawDeliver(opening)
 			if not opening and not body:IsVisible() then return end
 			switch:Set({ sub = S.delivering and (S.DeliverRests() or "On. Players can order from you.") or "Off. You bring it to players." })
 			stock:Set({ sub = ("%d water, %d food"):format((S.Stock("water")), (S.Stock("food"))) })
-			for i = 1, math.max(#S.tasks, #rows) do
-				local j, row = S.tasks[i], rows[i]
-				if not row then
-					row = group:Row({ picture = S.PIC.water, title = " ", sub = " ", value = " ", strong = true, onClick = function(self)
-						local j = self.task
-						local text = ("%s, for %s. %s."):format(S.What(j.rows, true), S.Money(j.fee), S.Where(j) or "Somewhere")
-						if j.level then text = text .. (" Level %d."):format(j.level) end
-						if j.stage == "new" then
-							return app:Alert({ title = j.name, text = text, buttons = { { "Close" }, { "Decline", function() S.DropTask(j) end, danger = true }, { "Accept", function() S.AcceptTask(j) end, primary = true } } })
-						end
-						app:Alert({ title = j.name, text = text .. " Go there and trade.", buttons = { { "Close" }, { "I can't get there", function() S.DropTask(j, "r") end, danger = true },
-							{ "Invite to group", function() S.InviteTask(j) end }, { "Delivered", function() S.DoneTask(j) end, primary = true } } })
-					end })
-					rows[i] = row
-				end
-				row.task = j
-				row:SetShown(j ~= nil)
-				if j then row:Set({ picture = S.PIC[S.KindOf(j.rows[1].item) or "water"], title = j.name, sub = j.stage == "new" and "New: " .. S.What(j.rows) or S.Where(j) or "On your way", value = S.Money(j.fee) }) end
-			end
-			if S.delivering then empty:Say("Nobody has ordered yet", "Orders appear here.") else empty:Say("You're not delivering", "Turn on the switch, and players can order.") end
-			empty:SetShown(#S.tasks == 0)
-			group:SetShown(#S.tasks > 0)
-			group:Layout()
+			local list = S.WithPast(S.tasks, "deliver")
+			deck:Fill(list, say)
+			if S.delivering then empty:Say("Nobody has ordered yet", "When somebody does, you're asked right away.") else empty:Say("You're not delivering", "Turn on the switch, and players can order.") end
+			empty:SetShown(#list == 0)
 			scroll:Layout()
 		end
 	end,

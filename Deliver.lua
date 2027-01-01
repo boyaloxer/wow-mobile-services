@@ -118,8 +118,10 @@ local function onOrder(sender, key, id, map, rows, level)
 	orders[key] = list
 	local j = { id = id, key = key, name = S.Name(sender), addr = sender, rows = rows, fee = S.Fee(), map = map, level = level, stage = "new", at = time() }
 	S.tasks[#S.tasks + 1] = j
-	app:Notify({ title = j.name .. " wants food or water", text = S.What(rows) .. (S.ZoneName(map) and ", in " .. S.ZoneName(map) or "") .. ".", screen = "deliver", urgent = true })
 	save()
+	S.Request({ screen = "deliver", title = "New order", picture = S.PIC[S.KindOf(rows[1].item) or "water"], ends = j.at + ANSWER_BY,
+		text = ("%s wants %s. %s%s Accept?"):format(j.name, S.What(rows), S.ZoneName(map) and "They're in " .. S.ZoneName(map) .. ". " or "", S.Gain(j.fee)),
+		alive = function() return j.stage == "new" and task(j.id, j.key) == j end, yes = function() S.AcceptTask(j) end, no = function() S.DropTask(j) end })
 end
 local function miss(j)
 	remove(j, "not answered")
@@ -143,10 +145,12 @@ function S.DropTask(j, why)
 	if j.stage == "new" then S.Order(j.addr, "d", j.id, "d") else S.Order(j.addr, "x", j.id, why or "c") end
 	remove(j, "dropped")
 end
-function S.DoneTask(j)
+-- got: the gold of the trade, if there was one
+function S.DoneTask(j, got)
 	if not task(j.id, j.key) then return end
 	stars[j.id] = j.key
 	remove(j, "delivered")
+	S.Finished("deliver", j.id, j.name, got, j.fee, got and ("Delivered, but %s didn't come with it."):format(S.Money(j.fee)) or "Delivered to " .. j.name .. ".", S.PIC.mage)
 end
 -- so that both see each other on the map
 function S.InviteTask(j)
@@ -159,7 +163,7 @@ function S.CustomerSays(sender, key, sub, id, a, b, c, d)
 	if sub == "t" then
 		if stars[id] ~= key or not a or a < 1 then return end
 		stars[id] = nil
-		return app:Notify({ title = ("%d of 5 stars"):format(a), text = "From " .. S.Name(sender) .. ".", screen = "deliver", silent = true })
+		return S.Starred("deliver", id, S.Name(sender), a)
 	end
 	local j = task(id, key)
 	if not j then return end
@@ -175,7 +179,7 @@ function S.CustomerSays(sender, key, sub, id, a, b, c, d)
 end
 function S.TaskTrade(t)
 	if t.ours == 0 then return end
-	for _, j in ipairs(S.tasks) do if j.key == t.key and j.stage == "accepted" then return S.DoneTask(j) end end
+	for _, j in ipairs(S.tasks) do if j.key == t.key and j.stage == "accepted" then return S.DoneTask(j, t.got) end end
 end
 function S.TickDeliver()
 	for i = #S.tasks, 1, -1 do
