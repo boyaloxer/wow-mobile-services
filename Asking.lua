@@ -5,8 +5,8 @@
 local _, S = ...
 local app = S.app
 local REMEMBER, LATELY = 259200, 86400 -- a warlock is known this long; asked without a place in mind when heard within a day
-local FIRST, MOST = 6, 24              -- at once when the app opens; in five minutes, on the page Summons
-local AGAIN, WINDOW = 600, 300         -- one warlock is asked once in this time
+local FIRST = 6                        -- at once when the app opens; then one a second on the page Summons, which is all the game lets through
+local AGAIN = 300                      -- one warlock is asked once in this time
 
 -- what players write for a place, when its name has no such letters in it
 local SHORT = {
@@ -25,18 +25,18 @@ function S.Goes(place, text)
 	return false
 end
 
-local told, askedAt, sent -- names others gave us; key -> when; when the last ones went
+local told, askedAt, hope -- names others gave us; key -> when; when somebody was asked who may well go there
 function S.Looking() return S.open and app:CurrentScreen() == "summons" and not S.driving and not S.RideOn() end
 local function fit(name)
 	local key = S.Key(name)
 	return not S.offers[key] and not S.IsAway(key) and not (askedAt[key] and GetTime() - askedAt[key] < AGAIN)
 end
-local function ask(name)
-	local t = GetTime()
-	askedAt[S.Key(name)], sent[#sent + 1] = t, t
+local function ask(name, likely)
+	askedAt[S.Key(name)] = GetTime()
+	if likely then hope = GetTime() end
 	S.Whisper(name, "Q", 0)
 end
--- who to ask next: who was last at the place that is looked for, then who others tell of, then who was heard last
+-- who to ask next, and whether an answer is likely: who was last at the place that is looked for, then who others tell of, then who was heard last
 local function nextOne()
 	local best, rank
 	for name, k in pairs(app.db.known or {}) do
@@ -48,10 +48,10 @@ local function nextOne()
 			if r and (not rank or r < rank) then best, rank = name, r end
 		end
 	end
-	if rank and rank <= REMEMBER then return best end
+	if rank and rank <= REMEMBER then return best, true end
 	while told[1] do
 		local name = table.remove(told, 1)
-		if fit(name) then return name end
+		if fit(name) then return name, true end
 	end
 	return best
 end
@@ -67,18 +67,16 @@ end
 function S.AskFirst()
 	if not S.open or S.driving or S.RideOn() then return end
 	for _ = 1, FIRST do
-		local name = nextOne()
+		local name, likely = nextOne()
 		if not name then return end
-		ask(name)
+		ask(name, likely)
 	end
 end
 function S.TickAsking()
-	local t = GetTime()
-	while sent[1] and t - sent[1] > WINDOW do table.remove(sent, 1) end
-	if not S.Looking() or not (S.on or S.barred or S.crowded) or #sent >= MOST then return end
-	local name = nextOne()
-	if name then ask(name) end
+	if not S.Looking() or not (S.on or S.barred or S.crowded) then return end
+	local name, likely = nextOne()
+	if name then ask(name, likely) end
 end
 -- whether answers may still be on their way
-function S.Asking() return S.JustAsked() or sent[1] ~= nil and GetTime() - sent[#sent] < 5 end
-function S.StartAsking() told, askedAt, sent, S.want = {}, {}, {}, nil end
+function S.Asking() return S.JustAsked() or hope ~= nil and GetTime() - hope < 5 end
+function S.StartAsking() told, askedAt, hope, S.want = {}, {}, nil, nil end
