@@ -12,7 +12,7 @@ S.USE_THAT = "Your addon Wuber is on, and it does the same. With both working, p
 
 local app = WoWMobile:RegisterApp({
 	id = "services", name = "Services", icon = AT .. "icon", mark = AT .. "mark", marks = true, color = { .66, .25, .18 },
-	version = "0.15", author = "boyaloxer", tablet = true,
+	version = "0.16", author = "boyaloxer", tablet = true,
 	onInit = function(app)
 		S.standDown = S.Loaded("Wuber") -- it does all this itself: two answers to one request would confuse everybody
 		S.StartLog(app)
@@ -48,6 +48,9 @@ local app = WoWMobile:RegisterApp({
 		if S.standDown then return end -- Wuber doesn't do portals, so those stay
 		S.StartChannel(app)
 		app:UsePrefix(S.PREFIX, S.Heard)
+		-- (the game builds its window in the same moment: ours comes right after)
+		app:RegisterEvent("CONFIRM_SUMMON", function() app:After(0, S.SummonAsked) end)
+		app:RegisterEvent("PARTY_INVITE_REQUEST", function(name) app:After(0, function() S.InviteAsked(name) end) end)
 		app:RegisterEvent("GROUP_ROSTER_UPDATE", function() S.RideGroup() S.DriveGroup() S.Changed() end)
 	end,
 	onOpen = function() S.open = true if not S.standDown then S.TickChannel() end end,

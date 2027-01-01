@@ -60,9 +60,9 @@ local function doing(r)
 		asking = "Asked. Waiting for an answer.",
 		accepted = r.failed and "The summon didn't work. They try again." or "Accepted. An invite is on its way. " .. pay,
 		line = ("Accepted. You're number %d in line."):format(r.line or 1),
-		invited = "They invite you. Press Accept in the game's window.",
+		invited = "They invite you. Join them.",
 		group = r.failed and "The summon didn't work. They try again." or "You're in their group. The summon comes next. " .. pay,
-		summoning = "Accept the summon in the game's window. " .. pay,
+		summoning = "Accept the summon when it comes up. " .. pay,
 		arrived = ("You're there. Trade %s to %s."):format(S.Money(r.price), r.payee or r.name),
 	})[r.stage]
 end

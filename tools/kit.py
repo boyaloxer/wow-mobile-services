@@ -65,7 +65,7 @@ def new(more="", open_="summons"):
     s = T(saved=WORLD + more, addons=AD); s.extra = WORLD + more; s.do("SIM.fire('PLAYER_ENTERING_WORLD',true,false) SIM.go(20) A=P.apps.services")
     if open_: s.do(f"P.Phone.OpenApp('services') SIM.go(4) if '{open_}'~='main' then A:Open('{open_}') SIM.go(1) end")
     return s
-def shot(s, n):
+def shot(s, n, **k):
     cut = list(s.lua.eval("(function() local o={} for _,f in ipairs(SIM.all) do if f:IsVisible() then for _,r in ipairs(f.regions) do if r.kind=='FontString' and r.shown then r.cut=nil r:Lines() if r.cut then o[#o+1]=r.text end end end end end return o end)()").values())
     assert not cut, f"FAILED: cut off on {n}: {cut}"
-    if OUT: s.shot(n, OUT)
+    if OUT: s.shot(n, OUT, **k)

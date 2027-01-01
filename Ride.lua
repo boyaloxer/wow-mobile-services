@@ -1,7 +1,7 @@
 -- Copyright (C) 2026 boyaloxer
 -- SPDX-License-Identifier: GPL-2.0-only
--- Being summoned: who offers it, the request, and how it goes. The player accepts the invite and the summon in the game's own windows, and
--- pays in the game's own trade window. S.ride, kept over a /reload:
+-- Being summoned: who offers it, the request, and how it goes. The player accepts the invite and the summon, on a card of the phone's that
+-- presses the game's own buttons, and pays in the game's own trade window. S.ride, kept over a /reload:
 --   { id, key, name, addr, place, price, stage, at, heard }  stage: asking, accepted, line, invited, group, summoning, arrived, then over = true
 local _, S = ...
 local app = S.app
@@ -175,8 +175,33 @@ function S.OnStage(key, id, s, payee)
 	if not ORDER[s] or ORDER[s] <= ORDER[r.stage] then return end
 	if s == "arrived" and (r.paid or r.price == 0) then return S.EndRide() end
 	stage(s)
-	if s == "summoning" then r.failed = nil tell("Your summon is ready", "Accept it in the game's window.")
+	if s == "summoning" then r.failed = nil tell("Your summon is ready", "Accept it when it comes up.")
 	elseif s == "arrived" then tell("You're there", ("Trade %s to %s."):format(S.Money(r.price), r.payee or r.name)) end
+end
+-- what the game asks on the way, in our words
+local function left(s) s = S.Read(s) return type(s) == "number" and s > 0 and ("%d:%02d"):format(s / 60, s % 60) or "" end
+function S.SummonAsked()
+	local r, info = S.ride, rawget(_G, "C_SummonInfo")
+	if not app.Prompt or not S.RideOn() or not info then return end
+	local who, where = S.Read(info.GetSummonConfirmSummoner()), S.Read(info.GetSummonConfirmAreaName())
+	where = type(where) == "string" and where ~= "" and where or r.place
+	local up = app:Prompt({ which = "CONFIRM_SUMMON", picture = S.PIC.summon, title = "Summon to " .. where, note = function() return left(info.GetSummonConfirmTimeLeft()) end, text = function()
+		if UnitAffectingCombat("player") then return "You're in a fight. You can accept when it's over." end
+		return (type(who) == "string" and who ~= "" and S.Name(who) or r.name) .. " summons you. " .. (r.price == 0 and "It's free." or r.paid and "It's paid." or ("You pay %s when you're there."):format(S.Money(r.price)))
+	end })
+	S.Log("the game asks: summon", where, up and "shown" or "not shown")
+end
+function S.InviteAsked(name)
+	name = S.Read(name)
+	if not app.Prompt or type(name) ~= "string" then return end
+	local key = S.Key(name)
+	local r, g = S.RideOn() and S.ride, S.GateOn() and S.gate
+	local text
+	if r and r.key == key then text = "They summon you to " .. r.place .. (r.price == 0 and ", for free." or ", for " .. S.Money(r.price) .. ".")
+	elseif g and (g.only == key or g.name and S.Key(g.name) == key) then text = "They open your portal to " .. S.CityName(g.city) .. "." end
+	if not text then return end -- somebody else's: that one is between you and them
+	local up = app:Prompt({ which = "PARTY_INVITE", picture = r and S.PIC.warlock or S.PIC.mage, title = "Join " .. S.Name(name), text = text, yes = "Join" })
+	S.Log("the game asks: invite from", S.Name(name), up and "shown" or "not shown")
 end
 function S.RideGroup()
 	local r = S.ride
