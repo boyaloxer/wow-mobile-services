@@ -26,7 +26,7 @@ local own=UnitName function UnitName(u) if u=='target' then u='party1' end local
 function UnitClass() return X.class,X.class end function UnitIsDeadOrGhost() return false end function IsInInstance() return X.inst or false,'none' end
 function UnitIsGroupLeader() return X.lead end function UnitIsVisible(u) return X.near[X.party[pn(u)]] or false end function GetGuildInfo() end
 C_PartyInfo={InviteUnit=function(n) X.invites[#X.invites+1]=n end}
-function JoinTemporaryChannel(n) X.tab[#X.tab+1]=n if not X.shut[n] then X.joined[n]=5 end end
+function JoinTemporaryChannel(n) X.tab[#X.tab+1]=n if not X.shut[n] then local i=5 for _,k in pairs(X.joined) do if k>=i then i=k+1 end end X.joined[n]=i end end
 function LeaveChannelByName(n) X.joined[n]=nil X.left=X.left+1 end
 function GetChannelName(n) return X.joined[n] or 0 end
 function GetChannelList() local o={} for i=1,X.others*3 do o[i]=i end return unpack(o) end
@@ -42,8 +42,9 @@ function trade(who) X.trader=who SIM.fire('TRADE_SHOW') SIM.fire('TRADE_ACCEPT_U
 -- a mage's offer as Wuber 2.9 sends it
 function mage(from,fee,more,ch) hear('E~1~e1~1~A~'..(more or '40~0~5000~1413~3~74~64~0~N60'):gsub('5000',fee),from,ch or 'CHANNEL') end
 function food(sub,more,from) hear('O~1~'..sub..'~e1~'..S.order.id..(more or ''),from or 'Mia Frost-CAMWOWEU4Realm7') end
-X.filters={} function ChatFrame_AddMessageEventFilter(e,f) X.filters[e]=f end
-function out(kind,chan) local o={} for _,m in ipairs(SIM.sent) do if m[1]=='WUBER' and (not kind or m[2]:match('^(%u+)~')==kind) and (not chan or m[3]==chan) then o[#o+1]=m end end return o end
+do local send=C_ChatInfo.SendAddonMessage C_ChatInfo.SendAddonMessage=function(p,t,c,to,...) local r=send(p,t,c,to,...) if p=='WUBER' and c=='CHANNEL' and not X.silent then local a,b=UnitName('player') C_Timer.After(.1,function() SIM.fire('CHAT_MSG_ADDON',p,t,c,a..(b and b~='' and ' '..b or '')) end) end return r end end
+X.filters={} X.ear=6 function ChatFrame_AddMessageEventFilter(e,f) X.filters[e]=f end
+function out(kind,chan) local o={} for _,m in ipairs(SIM.sent) do if m[1]=='WUBER' and not (m[3]=='CHANNEL' and m[4]==X.ear) and (not kind or m[2]:match('^(%u+)~')==kind) and (not chan or m[3]==chan) then o[#o+1]=m end end return o end
 function last(kind) local o=out(kind) return o[#o] end
 function X.dump() local o={} for _,m in ipairs(out()) do o[#o+1]=table.concat({m[2],m[3],tostring(m[4])},' | ') end return table.concat(o,'\\n') end
 function hear(text,from,ch) SIM.fire('CHAT_MSG_ADDON','WUBER',text,ch or 'WHISPER',from) end

@@ -30,12 +30,17 @@
 local _, S = ...
 local app = S.app
 S.PREFIX = "WUBER"
-local WORDS = { "Ride", "Lift", "Road", "Trip", "Fare", "Route" } -- the channels, in the order they are tried
+local WORDS = { "Ride", "Lift", "Road", "Trip", "Fare", "Route", "Wheel", "Lane", "Mile", "Path", "Hop", "Way" } -- the channels, in the order they are tried
+S.PLACES = 24 -- after the last word they go on with "WuberRideA2"
 function S.Side()
 	local f = S.Try(UnitFactionGroup, "player")
 	return f == "Horde" and "H" or f == "Alliance" and "A" or nil
 end
-function S.ChannelName(i) return S.Side() and WORDS[i] and "Wuber" .. WORDS[i] .. S.Side() end
+function S.ChannelName(i)
+	if not (S.Side() and i and i >= 1) then return nil end
+	local round = math.floor((i - 1) / #WORDS)
+	return "Wuber" .. WORDS[(i - 1) % #WORDS + 1] .. S.Side() .. (round > 0 and round + 1 or "")
+end
 
 local function clean(v)
 	if v == nil then return "" end
@@ -136,7 +141,10 @@ function S.Heard(text, sender, channel)
 	local kind, proto = table.remove(f, 1), table.remove(f, 1)
 	if proto ~= "1" then return end
 	local key, me = S.Key(sender), S.UnitFull("player")
-	if me and key == S.Key(me) then return end -- the channel brings our own back
+	if me and key == S.Key(me) then -- the channel brings our own back
+		if channel == "CHANNEL" then S.CameBack() end
+		return
+	end
 	if channel == "CHANNEL" then S.heardOthers = GetTime() end
 	if kind == "D" then return S.OnOffer(sender, key, readOffer(f), channel) end
 	if kind == "X" then return S.OnOfferGone(key) end
